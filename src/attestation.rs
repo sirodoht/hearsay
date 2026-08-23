@@ -1,10 +1,13 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use keri_controller::{
     config::ControllerConfig, controller::Controller, identifier::Identifier, CesrPrimitive,
     IdentifierPrefix,
 };
-use keri_core::{actor::parse_event_stream, event_message::signed_event_message::Message};
+use keri_core::{
+    actor::parse_event_stream,
+    event_message::signed_event_message::{Message, Notice},
+};
 use serde::Serialize;
 
 use crate::{
@@ -235,11 +238,26 @@ fn import_kel_if_missing(
             aid.to_str()
         )));
     }
+    let mut seen_sequences = HashSet::new();
     for message in messages {
-        if !matches!(message, Message::Notice(_)) {
+        let Message::Notice(notice) = &message else {
             return Err(AttestationError::Verification(
                 "proof KEL contains a non-notice message".to_owned(),
             ));
+        };
+        if let Notice::Event(incoming) = notice {
+            let event = &incoming.event_message;
+            if event.data.get_prefix() != *aid {
+                return Err(AttestationError::Verification(
+                    "proof KEL contains an event for a different identifier".to_owned(),
+                ));
+            }
+            if !seen_sequences.insert(event.data.get_sn()) {
+                return Err(AttestationError::Verification(format!(
+                    "proof KEL contains a duplicated event at sequence {}",
+                    event.data.get_sn()
+                )));
+            }
         }
         controller
             .known_events

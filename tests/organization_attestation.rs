@@ -171,6 +171,69 @@ fn organization_attestation_requires_all_controller_approvals() {
         ],
     );
 
+    let non_controller = run_owned(
+        &george_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "approve".into(),
+            proposal.as_os_str().to_owned(),
+            "--controller".into(),
+            "george".into(),
+            "--out".into(),
+            root.path().join("george.approval.hsy").into_os_string(),
+        ],
+    );
+    assert_eq!(non_controller.status.code(), Some(20));
+
+    let other_proposal = root.path().join("other.proposal.hsy");
+    run_json_owned(
+        &theo_home,
+        &config,
+        vec![
+            "org".into(),
+            "attest".into(),
+            "propose".into(),
+            "embassy".into(),
+            "knows".into(),
+            george_aid.into(),
+            "--proposer".into(),
+            "theo".into(),
+            "--out".into(),
+            other_proposal.as_os_str().to_owned(),
+        ],
+    );
+    let other_approval = root.path().join("other.approval.hsy");
+    run_json_owned(
+        &theo_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "approve".into(),
+            other_proposal.as_os_str().to_owned(),
+            "--controller".into(),
+            "theo".into(),
+            "--out".into(),
+            other_approval.as_os_str().to_owned(),
+        ],
+    );
+    let mismatched_approval = run_owned(
+        &zarinah_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "finalize".into(),
+            proposal.as_os_str().to_owned(),
+            other_approval.as_os_str().to_owned(),
+            zarinah_approval.as_os_str().to_owned(),
+            "--finalizer".into(),
+            "zarinah".into(),
+            "--out".into(),
+            root.path().join("mismatched.hsy").into_os_string(),
+        ],
+    );
+    assert_eq!(mismatched_approval.status.code(), Some(20));
+
     let pending_output = root.path().join("pending.hsy");
     let pending = run_owned(
         &zarinah_home,

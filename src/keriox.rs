@@ -38,6 +38,8 @@ pub enum SmokeError {
     MissingKel(String),
     #[error("KERI error: witness receipt tally is {found}; required tally is {required}")]
     InsufficientReceipts { found: usize, required: usize },
+    #[error("KERI infrastructure unavailable: {0}")]
+    InfrastructureUnavailable(String),
     #[error("KERI error: identifier witnesses do not match the configured network")]
     WitnessSetMismatch,
     #[error("KERI error: identifier witness threshold is {0}; expected 2")]
@@ -987,11 +989,26 @@ pub fn import_and_verify_kel_into(
     if messages.is_empty() {
         return Err(SmokeError::MissingKel(aid.to_str()));
     }
+    let mut seen_sequences = HashSet::new();
     for message in messages {
-        if !matches!(message, Message::Notice(_)) {
+        let Message::Notice(notice) = &message else {
             return Err(SmokeError::Keriox(
                 "contact KEL contains a non-notice message".to_owned(),
             ));
+        };
+        if let Notice::Event(incoming) = notice {
+            let event = &incoming.event_message;
+            if event.data.get_prefix() != aid {
+                return Err(SmokeError::Keriox(
+                    "KEL contains an event for a different identifier".to_owned(),
+                ));
+            }
+            if !seen_sequences.insert(event.data.get_sn()) {
+                return Err(SmokeError::Keriox(format!(
+                    "duplicated KEL event at sequence {}",
+                    event.data.get_sn()
+                )));
+            }
         }
         controller
             .known_events
@@ -1018,6 +1035,7 @@ pub fn merge_and_verify_kel_into(
     if messages.is_empty() {
         return Err(SmokeError::MissingKel(aid.to_str()));
     }
+    let mut seen_sequences = HashSet::new();
     for message in messages {
         let Message::Notice(notice) = &message else {
             return Err(SmokeError::Keriox(
@@ -1030,6 +1048,12 @@ pub fn merge_and_verify_kel_into(
                 return Err(SmokeError::Keriox(
                     "KEL contains an event for a different identifier".to_owned(),
                 ));
+            }
+            if !seen_sequences.insert(event.data.get_sn()) {
+                return Err(SmokeError::Keriox(format!(
+                    "duplicated KEL event at sequence {}",
+                    event.data.get_sn()
+                )));
             }
             if let Some(existing) = controller
                 .known_events
@@ -1217,9 +1241,9 @@ async fn resolve_identity_into(
         controller.communication.clone(),
     );
     describe_identifier(&identifier, network).map_err(|error| match error {
-        SmokeError::MissingKel(_) if !errors.is_empty() => {
-            SmokeError::Keriox(format!("could not resolve {aid}; {}", errors.join("; ")))
-        }
+        SmokeError::MissingKel(_) if !errors.is_empty() => SmokeError::InfrastructureUnavailable(
+            format!("could not resolve {aid}; {}", errors.join("; ")),
+        ),
         other => other,
     })
 }
@@ -1386,5 +1410,21 @@ fn new_controller(store_path: &Path) -> Result<Controller, SmokeError> {
 }
 
 fn keriox_error(error: impl std::fmt::Display) -> SmokeError {
-    SmokeError::Keriox(error.to_string())
+    let message = error.to_string();
+    let normalized = message.to_ascii_lowercase();
+    if [
+        "connection refused",
+        "connection reset",
+        "error sending request",
+        "tcp connect",
+        "timed out",
+        "dns error",
+    ]
+    .iter()
+    .any(|needle| normalized.contains(needle))
+    {
+        SmokeError::InfrastructureUnavailable(message)
+    } else {
+        SmokeError::Keriox(message)
+    }
 }

@@ -1,4 +1,10 @@
 {
+  "controller-acceptance-v1": "EAnn3T3ZMvXsNrPI6nbBf9A7vsfg3hvD-i_bFMea99Jv",
+  "controller-approval-v1": "EIeavUUSe9t3D8NQ8CJN6ARRMfdgpyDkfyWaQMTdIsBn",
+  "controller-invitation-v1": "EB7_qezUPIwt4togmeQL98vGZsLuZrx7lKLrOmWD5rod",
+  "controller-set-v1": "EIVpnPRZqjX1fCuiodOwIks8DlI1EVSyytpm8ubeHQqF",
+  "controller-set-v2": "EK0iglEeDw3QAXgvxr1LV6zeKHHyb2Dx9TurRcVLDknp",
   "knows-v1": "EL_zd3eUYyqLREPc6K7ds3NZ2k6VYi8UwPTZkFb_f5f0",
+  "organization-action-proposal-v1": "EIt61TWLMo02TARO3-qhUhZ1YC1i8IQz9RfgIzfdIaFJ",
   "revocation-v1": "EFEbS6UtRUpqTUmZxHHN35pAb6SO2MU4d2JrqZAaSxaN"
 }

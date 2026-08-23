@@ -1,10 +1,14 @@
 use std::{
     ffi::OsString,
+    fs,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
 
-use hearsay::bundle::{Bundle, BundleBuilder};
+use hearsay::{
+    bundle::{Bundle, BundleBuilder},
+    domain::{KnowsV1, KNOWS_SCHEMA},
+};
 use serde_json::Value;
 
 #[test]
@@ -68,6 +72,15 @@ fn individual_knows_proof_verifies_fresh_and_after_rotation() {
     assert_eq!(issued["attestation"]["issuer"], theo_aid);
     assert_eq!(issued["attestation"]["subject"], george_aid);
     assert!(issued["attestation"]["witness_receipts"].as_u64().unwrap() >= 2);
+    assert_public_bundle_excludes_private_seeds(
+        &proof,
+        &[
+            theo_home.join("keri/theo/priv_key"),
+            theo_home.join("keri/theo/next_priv_key"),
+            george_home.join("keri/george/priv_key"),
+            george_home.join("keri/george/next_priv_key"),
+        ],
+    );
 
     for verifier in ["verifier-before", "verifier-after"] {
         if verifier == "verifier-after" {
@@ -162,6 +175,61 @@ fn individual_knows_proof_verifies_fresh_and_after_rotation() {
         ],
     );
     assert_eq!(rejected.status.code(), Some(20));
+
+    let unanchored = root.path().join("valid-but-unanchored.hsy");
+    replace_with_valid_unanchored_record(&proof, &unanchored, false);
+    let unanchored_result = run(
+        &root.path().join("unanchored-verifier"),
+        &config,
+        vec![
+            "verify".into(),
+            "attestation".into(),
+            unanchored.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(unanchored_result.status.code(), Some(20));
+
+    let wrong_issuer = root.path().join("wrong-issuer.hsy");
+    replace_with_valid_unanchored_record(&proof, &wrong_issuer, true);
+    let wrong_issuer_result = run(
+        &root.path().join("wrong-issuer-verifier"),
+        &config,
+        vec![
+            "verify".into(),
+            "attestation".into(),
+            wrong_issuer.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(wrong_issuer_result.status.code(), Some(20));
+
+    let duplicated_kel = root.path().join("duplicated-kel.hsy");
+    duplicate_issuer_kel(&proof, &duplicated_kel);
+    let duplicated_kel_result = run(
+        &root.path().join("duplicated-kel-verifier"),
+        &config,
+        vec![
+            "verify".into(),
+            "attestation".into(),
+            duplicated_kel.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(duplicated_kel_result.status.code(), Some(20));
+}
+
+fn assert_public_bundle_excludes_private_seeds(bundle_path: &Path, seed_paths: &[PathBuf]) {
+    let bundle = Bundle::read_any(bundle_path).unwrap();
+    let secrets = seed_paths
+        .iter()
+        .map(|path| fs::read_to_string(path).unwrap().trim().as_bytes().to_vec())
+        .collect::<Vec<_>>();
+    for (path, bytes) in bundle.files() {
+        for secret in &secrets {
+            assert!(
+                !bytes.windows(secret.len()).any(|window| window == secret),
+                "public bundle file {path} contains a private seed"
+            );
+        }
+    }
 }
 
 fn tamper_record_and_rehash(source: &Path, destination: &Path) {
@@ -174,6 +242,62 @@ fn tamper_record_and_rehash(source: &Path, destination: &Path) {
             let mut value: Value = serde_json::from_slice(bytes).unwrap();
             value["nonce"] = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into();
             serde_json::to_vec(&value).unwrap()
+        } else {
+            bytes.to_vec()
+        };
+        builder = builder.add(path, bytes).unwrap();
+    }
+    builder.write(destination).unwrap();
+}
+
+fn replace_with_valid_unanchored_record(source: &Path, destination: &Path, swap_aids: bool) {
+    let bundle = Bundle::read(source, "individual-attestation-proof").unwrap();
+    let old_root = bundle.manifest.root_record.clone();
+    let old: KnowsV1 =
+        serde_json::from_slice(bundle.file(&format!("records/{old_root}.json")).unwrap()).unwrap();
+    let mut replacement = KnowsV1::new(
+        if swap_aids {
+            old.subject.clone()
+        } else {
+            old.issuer.clone()
+        },
+        if swap_aids {
+            old.issuer.clone()
+        } else {
+            old.subject.clone()
+        },
+    )
+    .unwrap();
+    assert_eq!(replacement.schema, KNOWS_SCHEMA);
+    let replacement_said = replacement.said.take().unwrap();
+    replacement.said = Some(replacement_said.clone());
+    let mut builder =
+        BundleBuilder::new("individual-attestation-proof", replacement_said.to_string());
+    for (path, bytes) in bundle.files() {
+        if path != format!("records/{old_root}.json") {
+            builder = builder.add(path, bytes.to_vec()).unwrap();
+        }
+    }
+    builder
+        .add(
+            format!("records/{replacement_said}.json"),
+            replacement.canonical_json().unwrap(),
+        )
+        .unwrap()
+        .write(destination)
+        .unwrap();
+}
+
+fn duplicate_issuer_kel(source: &Path, destination: &Path) {
+    let bundle = Bundle::read(source, "individual-attestation-proof").unwrap();
+    let root = bundle.manifest.root_record.clone();
+    let record: KnowsV1 =
+        serde_json::from_slice(bundle.file(&format!("records/{root}.json")).unwrap()).unwrap();
+    let issuer_kel_path = format!("keri/events/{}.cesr", record.issuer);
+    let mut builder = BundleBuilder::new("individual-attestation-proof", root);
+    for (path, bytes) in bundle.files() {
+        let bytes = if path == issuer_kel_path {
+            [bytes, bytes].concat()
         } else {
             bytes.to_vec()
         };

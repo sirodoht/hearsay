@@ -823,4 +823,103 @@ mod tests {
         proposal.action.kind = OrganizationActionKind::RevokePersonallyKnown;
         assert!(matches!(proposal.validate(), Err(DomainError::Said)));
     }
+
+    #[test]
+    fn workflow_golden_vectors_are_canonical() {
+        let organization = aid("EDe97LT2jAfzZVorE1rnEHvBc064wWnGelgCY2o5hGSb");
+        let theo = aid("EO4QMbnknbi7Lq8f6yzO1jbuwfiBrNT98GEFg-nK0sXI");
+        let zarinah = aid("EBaTj8rG8VZSmO6UHFGxtLJ5xGwk9nOlD4YbG7T8xv7N");
+        let digest: SelfAddressingIdentifier = "EL_zd3eUYyqLREPc6K7ds3NZ2k6VYi8UwPTZkFb_f5f0"
+            .parse()
+            .unwrap();
+        let nonce = URL_SAFE_NO_PAD.encode([0_u8; 32]);
+
+        let mut initial =
+            ControllerSetV1::initial(organization.clone(), theo.clone(), 0, digest.clone())
+                .unwrap();
+        initial.said = None;
+        initial.nonce.clone_from(&nonce);
+        initial.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+
+        let mut invitation = ControllerInvitationV1::new(
+            organization.clone(),
+            theo.clone(),
+            zarinah.clone(),
+            initial.said().clone(),
+        )
+        .unwrap();
+        invitation.said = None;
+        invitation.nonce.clone_from(&nonce);
+        invitation.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+
+        let mut acceptance = ControllerAcceptanceV1::new(
+            &invitation,
+            zarinah.clone(),
+            KeyStateReference {
+                sequence: 0,
+                event_digest: digest.clone(),
+            },
+        )
+        .unwrap();
+        acceptance.said = None;
+        acceptance.nonce.clone_from(&nonce);
+        acceptance.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+
+        let mut current =
+            ControllerSetV1::transition(&initial, &invitation, &acceptance, 2, digest.clone())
+                .unwrap();
+        current.said = None;
+        current.nonce.clone_from(&nonce);
+        current.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+
+        let mut proposal = OrganizationActionProposalV1::new(
+            organization,
+            current.said().clone(),
+            OrganizationAction {
+                kind: OrganizationActionKind::IssuePersonallyKnown,
+                record: digest.clone(),
+            },
+            digest,
+            theo.clone(),
+        )
+        .unwrap();
+        proposal.said = None;
+        proposal.nonce.clone_from(&nonce);
+        proposal.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+
+        let mut approval = ControllerApprovalV1::new(&proposal, theo).unwrap();
+        approval.said = None;
+        approval.nonce = nonce;
+        approval.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+
+        for (actual, expected) in [
+            (
+                initial.canonical_json().unwrap(),
+                include_bytes!("../test-vectors/records/controller-set-v1.json").as_slice(),
+            ),
+            (
+                invitation.canonical_json().unwrap(),
+                include_bytes!("../test-vectors/records/controller-invitation-v1.json").as_slice(),
+            ),
+            (
+                acceptance.canonical_json().unwrap(),
+                include_bytes!("../test-vectors/records/controller-acceptance-v1.json").as_slice(),
+            ),
+            (
+                current.canonical_json().unwrap(),
+                include_bytes!("../test-vectors/records/controller-set-v2.json").as_slice(),
+            ),
+            (
+                proposal.canonical_json().unwrap(),
+                include_bytes!("../test-vectors/records/organization-action-proposal-v1.json")
+                    .as_slice(),
+            ),
+            (
+                approval.canonical_json().unwrap(),
+                include_bytes!("../test-vectors/records/controller-approval-v1.json").as_slice(),
+            ),
+        ] {
+            assert_eq!(actual, expected.strip_suffix(b"\n").unwrap());
+        }
+    }
 }

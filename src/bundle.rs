@@ -196,19 +196,27 @@ impl Bundle {
             if entry.is_dir() {
                 return Err(BundleError::UnsafePath(name));
             }
-            total = total
-                .checked_add(entry.size())
+            let remaining = MAX_UNCOMPRESSED_BYTES
+                .checked_sub(total)
                 .ok_or(BundleError::TooLarge)?;
-            if total > MAX_UNCOMPRESSED_BYTES {
+            if entry.size() > remaining {
                 return Err(BundleError::TooLarge);
             }
             let mut bytes = Vec::with_capacity(entry.size() as usize);
             entry
+                .by_ref()
+                .take(remaining + 1)
                 .read_to_end(&mut bytes)
                 .map_err(|source| BundleError::Read {
                     path: format!("{}:{name}", path.display()),
                     source,
                 })?;
+            total = total
+                .checked_add(bytes.len() as u64)
+                .ok_or(BundleError::TooLarge)?;
+            if total > MAX_UNCOMPRESSED_BYTES {
+                return Err(BundleError::TooLarge);
+            }
             if name != "manifest.json" && bytes.starts_with(b"PK\x03\x04") {
                 return Err(BundleError::NestedArchive(name));
             }
@@ -331,6 +339,29 @@ mod tests {
             BundleBuilder::new("contact", "root")
                 .add("large", vec![0; MAX_UNCOMPRESSED_BYTES as usize + 1]),
             Err(BundleError::TooLarge)
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_paths_and_nested_archives() {
+        assert!(matches!(
+            BundleBuilder::new("contact", "root")
+                .add("contacts/root.json", b"one".to_vec())
+                .unwrap()
+                .add("contacts/root.json", b"two".to_vec()),
+            Err(BundleError::DuplicatePath(_))
+        ));
+
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("nested.hsy");
+        BundleBuilder::new("contact", "root")
+            .add("nested.zip", b"PK\x03\x04payload".to_vec())
+            .unwrap()
+            .write(&path)
+            .unwrap();
+        assert!(matches!(
+            Bundle::read_any(&path),
+            Err(BundleError::NestedArchive(_))
         ));
     }
 }

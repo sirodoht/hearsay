@@ -304,6 +304,8 @@ pub enum CliError {
     Proposal(#[from] ProposalError),
     #[error(transparent)]
     Lifecycle(#[from] LifecycleError),
+    #[error("Unsupported MVP feature: {0}")]
+    Unsupported(String),
     #[error("State error: cannot determine a default home; pass --home or set HEARSAY_HOME")]
     MissingHome,
 }
@@ -313,6 +315,8 @@ struct JsonError<'a> {
     ok: bool,
     code: &'a str,
     message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    details: Option<serde_json::Value>,
 }
 
 enum CommandOutput {
@@ -627,45 +631,80 @@ impl CliError {
             | Self::Attestation(AttestationError::Proposal(ProposalError::Organization(
                 OrganizationError::Store(StoreError::InsecurePermissions { .. }),
             )))
-            | Self::Lifecycle(LifecycleError::Store(StoreError::InsecurePermissions { .. })) => 60,
+            | Self::Lifecycle(LifecycleError::Store(StoreError::InsecurePermissions { .. }))
+            | Self::Lifecycle(LifecycleError::Attestation(AttestationError::Store(
+                StoreError::InsecurePermissions { .. },
+            ))) => 60,
             Self::Identity(IdentityError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )) => 30,
             Self::Contact(ContactError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )) => 30,
             Self::Challenge(ChallengeError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )) => 30,
             Self::Attestation(AttestationError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )) => 30,
             Self::Organization(OrganizationError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )) => 30,
             Self::Proposal(ProposalError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             ))
             | Self::Proposal(ProposalError::Organization(OrganizationError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )))
             | Self::Attestation(AttestationError::Proposal(ProposalError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
             )))
             | Self::Attestation(AttestationError::Proposal(ProposalError::Organization(
-                OrganizationError::Keriox(crate::keriox::SmokeError::InsufficientReceipts {
-                    ..
-                }),
+                OrganizationError::Keriox(
+                    crate::keriox::SmokeError::InsufficientReceipts { .. }
+                    | crate::keriox::SmokeError::InfrastructureUnavailable(_),
+                ),
             )))
             | Self::Lifecycle(LifecycleError::Keriox(
-                crate::keriox::SmokeError::InsufficientReceipts { .. },
-            )) => 30,
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
+            ))
+            | Self::Lifecycle(LifecycleError::Attestation(AttestationError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. }
+                | crate::keriox::SmokeError::InfrastructureUnavailable(_),
+            ))) => 30,
             Self::Proposal(ProposalError::Pending { .. })
             | Self::Attestation(AttestationError::Proposal(ProposalError::Pending { .. }))
-            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Pending { .. })) => 40,
+            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Pending { .. }))
+            | Self::Lifecycle(LifecycleError::Attestation(AttestationError::Proposal(
+                ProposalError::Pending { .. },
+            ))) => 40,
             Self::Proposal(ProposalError::Replay(_))
             | Self::Attestation(AttestationError::Proposal(ProposalError::Replay(_)))
-            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Replay(_))) => 50,
+            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Replay(_)))
+            | Self::Lifecycle(LifecycleError::Attestation(AttestationError::Proposal(
+                ProposalError::Replay(_),
+            ))) => 50,
+            Self::Identity(IdentityError::Keriox(crate::keriox::SmokeError::Network(_)))
+            | Self::Contact(ContactError::Keriox(crate::keriox::SmokeError::Network(_)))
+            | Self::Challenge(ChallengeError::Keriox(crate::keriox::SmokeError::Network(_)))
+            | Self::Attestation(AttestationError::Keriox(crate::keriox::SmokeError::Network(_)))
+            | Self::Organization(OrganizationError::Keriox(crate::keriox::SmokeError::Network(
+                _,
+            )))
+            | Self::Proposal(ProposalError::Keriox(crate::keriox::SmokeError::Network(_)))
+            | Self::Lifecycle(LifecycleError::Keriox(crate::keriox::SmokeError::Network(_)))
+            | Self::Lifecycle(LifecycleError::Attestation(AttestationError::Keriox(
+                crate::keriox::SmokeError::Network(_),
+            ))) => 10,
             Self::Identity(IdentityError::Keriox(_)) => 20,
             Self::Contact(ContactError::Keriox(_)) => 20,
             Self::Challenge(ChallengeError::Keriox(_) | ChallengeError::Verification(_)) => 20,
@@ -690,7 +729,15 @@ impl CliError {
                 | LifecycleError::Verification(_)
                 | LifecycleError::Domain(crate::domain::DomainError::Said)
                 | LifecycleError::Proposal(ProposalError::Keriox(_))
-                | LifecycleError::Proposal(ProposalError::Verification(_)),
+                | LifecycleError::Proposal(ProposalError::Verification(_))
+                | LifecycleError::Attestation(AttestationError::Keriox(_))
+                | LifecycleError::Attestation(AttestationError::Verification(_))
+                | LifecycleError::Attestation(AttestationError::Domain(
+                    crate::domain::DomainError::Said,
+                ))
+                | LifecycleError::Attestation(AttestationError::Proposal(
+                    ProposalError::Keriox(_) | ProposalError::Verification(_),
+                )),
             ) => 20,
             Self::Organization(OrganizationError::Replay(_)) => 50,
             Self::Attestation(AttestationError::Domain(crate::domain::DomainError::Said)) => 20,
@@ -720,6 +767,7 @@ impl CliError {
             | Self::Proposal(_)
             | Self::Lifecycle(_)
             | Self::MissingHome => 10,
+            Self::Unsupported(_) => 70,
         }
     }
 
@@ -727,9 +775,10 @@ impl CliError {
         match self.exit_code() {
             60 => "INSECURE_KEY_PERMISSIONS",
             50 => "STALE_OR_REPLAY",
-            40 => "PENDING_APPROVALS",
+            40 => "POLICY_INSUFFICIENT_APPROVALS",
             30 => "WITNESS_TALLY_UNAVAILABLE",
             20 => "KERI_VERIFICATION_FAILED",
+            70 => "UNSUPPORTED_MVP_FEATURE",
             _ => "STATE_OR_SCHEMA_ERROR",
         }
     }
@@ -739,8 +788,32 @@ impl CliError {
             ok: false,
             code: self.code(),
             message: self.to_string(),
+            details: self.pending_approval_counts().map(|(valid, required)| {
+                serde_json::json!({
+                    "valid": valid,
+                    "required": required,
+                })
+            }),
         })
         .expect("JSON error serialization cannot fail")
+    }
+
+    fn pending_approval_counts(&self) -> Option<(usize, usize)> {
+        match self {
+            Self::Proposal(ProposalError::Pending { found, required })
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Pending {
+                found,
+                required,
+            }))
+            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Pending {
+                found,
+                required,
+            }))
+            | Self::Lifecycle(LifecycleError::Attestation(AttestationError::Proposal(
+                ProposalError::Pending { found, required },
+            ))) => Some((*found, *required)),
+            _ => None,
+        }
     }
 }
 
@@ -1041,4 +1114,76 @@ fn default_home() -> Result<PathBuf, CliError> {
         .map(PathBuf::from)
         .map(|path| path.join(".hearsay"))
         .ok_or(CliError::MissingHome)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::keriox::SmokeError;
+
+    #[test]
+    fn exit_codes_cover_every_documented_category() {
+        let cases = [
+            (CliError::MissingHome, 10, "STATE_OR_SCHEMA_ERROR"),
+            (
+                CliError::Identity(IdentityError::Keriox(SmokeError::Keriox(
+                    "invalid signature".to_owned(),
+                ))),
+                20,
+                "KERI_VERIFICATION_FAILED",
+            ),
+            (
+                CliError::Identity(IdentityError::Keriox(SmokeError::InsufficientReceipts {
+                    found: 1,
+                    required: 2,
+                })),
+                30,
+                "WITNESS_TALLY_UNAVAILABLE",
+            ),
+            (
+                CliError::Proposal(ProposalError::Pending {
+                    found: 1,
+                    required: 2,
+                }),
+                40,
+                "POLICY_INSUFFICIENT_APPROVALS",
+            ),
+            (
+                CliError::Proposal(ProposalError::Replay("used".to_owned())),
+                50,
+                "STALE_OR_REPLAY",
+            ),
+            (
+                CliError::Identity(IdentityError::Store(StoreError::InsecurePermissions {
+                    path: "priv_key".to_owned(),
+                    mode: 0o644,
+                })),
+                60,
+                "INSECURE_KEY_PERMISSIONS",
+            ),
+            (
+                CliError::Unsupported("membership".to_owned()),
+                70,
+                "UNSUPPORTED_MVP_FEATURE",
+            ),
+        ];
+
+        for (error, exit_code, code) in cases {
+            assert_eq!(error.exit_code(), exit_code);
+            assert_eq!(error.code(), code);
+        }
+    }
+
+    #[test]
+    fn pending_json_includes_policy_counts() {
+        let error = CliError::Proposal(ProposalError::Pending {
+            found: 1,
+            required: 2,
+        });
+        let value: serde_json::Value = serde_json::from_str(&error.json()).unwrap();
+        assert_eq!(value["ok"], false);
+        assert_eq!(value["code"], "POLICY_INSUFFICIENT_APPROVALS");
+        assert_eq!(value["details"]["valid"], 1);
+        assert_eq!(value["details"]["required"], 2);
+    }
 }

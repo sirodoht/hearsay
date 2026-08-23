@@ -141,7 +141,8 @@ if [[ "$pending_status" -ne 40 ]]; then
   printf '%s\n' "$pending_result" >&2
   exit 1
 fi
-assert_json "$pending_result" '.ok == false and .code == "PENDING_APPROVALS"' \
+assert_json "$pending_result" \
+  '.ok == false and .code == "POLICY_INSUFFICIENT_APPROVALS" and .details.valid == 1 and .details.required == 2' \
   "one approval must be reported as pending"
 if [[ -e "$demo_dir/pending.hsy" ]]; then
   echo "Demo assertion failed: pending finalization published a proof" >&2
