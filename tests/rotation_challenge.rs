@@ -7,7 +7,7 @@ use std::{
 use serde_json::Value;
 
 #[test]
-#[ignore = "requires local KERIOX witness and watcher containers"]
+#[ignore = "requires the local KERIOX witness container"]
 fn rotation_contacts_and_live_challenge_survive_process_restarts() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
@@ -113,7 +113,7 @@ fn rotation_contacts_and_live_challenge_survive_process_restarts() {
     );
     assert_eq!(rotated["identity"]["aid"], theo_aid);
     assert_eq!(rotated["identity"]["sequence"], 1);
-    assert!(rotated["identity"]["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(rotated["identity"]["witness_receipts"].as_u64().unwrap() >= 1);
     assert_eq!(
         fs::read(theo_home.join("keri/theo/priv_key")).unwrap(),
         previous_next

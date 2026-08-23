@@ -8,7 +8,7 @@ use hearsay::bundle::{Bundle, BundleBuilder};
 use serde_json::Value;
 
 #[test]
-#[ignore = "requires local KERIOX witness and watcher containers"]
+#[ignore = "requires the local KERIOX witness container"]
 fn organization_attestation_requires_all_controller_approvals() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
@@ -291,7 +291,7 @@ fn organization_attestation_requires_all_controller_approvals() {
     assert_eq!(attestation["hearsay_approvals_valid"], 2);
     assert_eq!(attestation["hearsay_approvals_required"], 2);
     assert_eq!(attestation["keri_group_threshold"], 1);
-    assert!(attestation["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(attestation["witness_receipts"].as_u64().unwrap() >= 1);
 
     let verified = run_json_owned(
         &root.path().join("fresh-verifier"),

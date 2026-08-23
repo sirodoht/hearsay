@@ -11,7 +11,7 @@ use crate::{
     store::{Home, StoreError},
 };
 
-const CONTACT_SCHEMA: &str = "hearsay.contact/v1";
+const CONTACT_SCHEMA: &str = "hearsay.contact/v2";
 
 #[derive(Debug, thiserror::Error)]
 pub enum ContactError {
@@ -36,7 +36,6 @@ pub struct ContactRecord {
     pub aid: IdentifierPrefix,
     pub witness_threshold: u64,
     pub witnesses: Vec<NetworkEndpoint>,
-    pub watcher: NetworkEndpoint,
 }
 
 impl ContactRecord {
@@ -46,7 +45,6 @@ impl ContactRecord {
             aid,
             witness_threshold: network.witness_threshold,
             witnesses: network.witnesses.clone(),
-            watcher: network.watcher.clone(),
         }
     }
 
@@ -58,7 +56,6 @@ impl ContactRecord {
             schema: configured.schema.clone(),
             witness_threshold: self.witness_threshold,
             witnesses: self.witnesses.clone(),
-            watcher: self.watcher.clone(),
         };
         contact_network.validate().map_err(SmokeError::from)?;
         if serde_json::to_value(&contact_network)? != serde_json::to_value(configured)? {

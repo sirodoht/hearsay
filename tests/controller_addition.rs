@@ -8,7 +8,7 @@ use hearsay::bundle::{Bundle, BundleBuilder};
 use serde_json::Value;
 
 #[test]
-#[ignore = "requires local KERIOX witness and watcher containers"]
+#[ignore = "requires the local KERIOX witness container"]
 fn controller_addition_preserves_organization_aid() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
@@ -114,7 +114,7 @@ fn controller_addition_preserves_organization_aid() {
     assert_eq!(change["hearsay_approval_threshold"], 2);
     assert_eq!(change["keri_group_threshold"], 1);
     assert!(change["effective_group_sequence"].as_u64().unwrap() > 1);
-    assert!(change["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(change["witness_receipts"].as_u64().unwrap() >= 1);
 
     let replay = run_owned(
         &theo_home,

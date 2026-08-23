@@ -53,7 +53,7 @@ These decisions are fixed for this implementation unless a blocking technical fa
 | Adding Zarinah | Theo invites; Zarinah must explicitly accept |
 | Hearsay organization approval policy after addition | Both Theo and Zarinah must approve organization attestations and revocations |
 | KERI group signing threshold | May remain `1` for the MVP |
-| Witnesses | Three existing KERIOX witnesses, with a required receipt tally of two |
+| Witnesses | One or more existing KERIOX witnesses; the default local network uses one with a receipt threshold of one |
 | Coordination | Local files plus existing witness mailbox behavior; no new coordination server |
 | Revocation | Included as an attestation lifecycle operation, not a relationship type |
 
@@ -141,11 +141,7 @@ The organization statement means that the organization made the assertion under 
 
 An existing KERIOX process that validates and stores KERI events and produces signed receipts. Hearsay does not implement new witness software in this MVP.
 
-### 3.6 Watcher
-
-An existing KERIOX infrastructure role used when necessary for OOBI and KEL resolution. It is infrastructure, not a Hearsay domain concept.
-
-### 3.7 Alias
+### 3.6 Alias
 
 A local, human-readable name such as `theo`, `zarinah`, `george`, or `embassy`. Aliases are never authoritative and must never be signed in place of an AID.
 
@@ -157,11 +153,11 @@ A local, human-readable name such as `theo`, `zarinah`, `george`, or `embassy`. 
 
 The implementation must provide all of the following:
 
-1. Start or connect to three KERIOX witnesses and, where required by KERIOX, a watcher.
+1. Start or connect to at least one KERIOX witness.
 2. Create transferable individual AIDs for Theo, Zarinah, and George.
 3. Generate current and next keys at inception.
 4. Persist current and next key material locally.
-5. Publish inception events and collect at least two of three witness receipts.
+5. Publish inception events and satisfy the configured witness receipt threshold.
 6. Export and import contact/OOBI bundles.
 7. Perform a file-based live challenge-response proving current control of George's AID.
 8. Let Theo issue `KnowsV1` about George.
@@ -188,7 +184,7 @@ Do not implement any of the following:
 - passkeys;
 - iroh;
 - custom KERI-over-iroh transport;
-- a new witness or watcher implementation;
+- a new witness implementation;
 - email, website, or social-account claims;
 - membership, guest, employee, or owner roles;
 - recommendation attestations;
@@ -235,25 +231,13 @@ The following rules are non-negotiable.
 
 ```text
 +-------------------+       HTTP/OOBI       +-------------------+
-| hearsay CLI       | --------------------> | KERIOX Witness 1  |
-| Theo state        |                       +-------------------+
+| hearsay CLI       | --------------------> | KERIOX Witness   |
+| Participant state | <-------------------- | mailbox/receipts |
 +-------------------+                       +-------------------+
-                                            | KERIOX Witness 2  |
-+-------------------+       HTTP/OOBI       +-------------------+
-| hearsay CLI       | --------------------> +-------------------+
-| Zarinah state     |                       | KERIOX Witness 3  |
-+-------------------+                       +-------------------+
-                                                    |
-+-------------------+       HTTP/OOBI               | mailbox / receipts
-| hearsay CLI       | ------------------------------+
-| George state      |
-+-------------------+                       +-------------------+
-                                            | KERIOX Watcher    |
-+-------------------+                       +-------------------+
-| hearsay CLI       |
-| Fresh verifier    |       Local files
-+-------------------+ <----------------> invitations, approvals,
-                                      proposals, proof bundles
+        ^
+        | Local files
+        v
+ invitations, approvals, proposals, and proof bundles
 ```
 
 ### 6.1 Components to build
@@ -300,7 +284,7 @@ Use `keri_sdk::store::KeriStore` as the baseline for KERI state persistence.
 
 #### E. Existing KERIOX infrastructure
 
-Use the upstream THCLab demo infrastructure or an equivalent Compose setup. Hearsay must not implement its own witness, watcher, or mailbox service for the MVP.
+Use the upstream THCLab witness infrastructure or an equivalent Compose setup. Hearsay must not implement its own witness or mailbox service for the MVP.
 
 ### 6.2 Components not to build
 
@@ -348,7 +332,7 @@ The pinned code provides:
 - witness notification and mailbox queries;
 - group inception and multisig request handling;
 - Redb persistence;
-- OOBI and watcher-related operations.
+- OOBI operations.
 
 ### 7.2 Known KERIOX constraints accepted by this MVP
 
@@ -483,30 +467,22 @@ Example:
 
 ```json
 {
-  "schema": "hearsay.network/v1",
-  "witness_threshold": 2,
+  "schema": "hearsay.network/v2",
+  "witness_threshold": 1,
   "witnesses": [
     {
       "aid": "<witness-1-aid>",
       "url": "http://127.0.0.1:3232/"
-    },
-    {
-      "aid": "<witness-2-aid>",
-      "url": "http://127.0.0.1:3233/"
-    },
-    {
-      "aid": "<witness-3-aid>",
-      "url": "http://127.0.0.1:3234/"
     }
-  ],
-  "watcher": {
-    "aid": "<watcher-aid>",
-    "url": "http://127.0.0.1:3235/"
-  }
+  ]
 }
 ```
 
 The infrastructure setup script may generate this file after reading the AIDs printed by the containers.
+
+The witness list must be non-empty. `witness_threshold` may be any integer from
+one through the number of configured witnesses, allowing deployments to add
+independently operated witnesses without changing Hearsay.
 
 The Hearsay domain layer must not depend on localhost ports. Network endpoints belong only in configuration and OOBI/contact data.
 
@@ -812,7 +788,7 @@ For each individual:
 
 1. Generate a current Ed25519 seed.
 2. Generate an independent next Ed25519 seed.
-3. Create a transferable inception event with the three witnesses and witness threshold two.
+3. Create a transferable inception event with the configured witnesses and receipt threshold.
 4. Sign and finalize the inception event.
 5. Notify all witnesses.
 6. Query witness mailboxes until receipts are collected or a bounded retry policy fails.
@@ -841,7 +817,6 @@ A contact bundle contains:
 
 - the individual's AID;
 - witness OOBIs or endpoint information;
-- watcher information if required;
 - no private data.
 
 Importing a contact must:
@@ -862,7 +837,7 @@ To issue Theo's `knows` attestation:
 4. Generate a Theo interaction event anchoring the record SAID.
 5. Sign with Theo's applicable key.
 6. Finalize and notify witnesses.
-7. Collect at least two witness receipts.
+7. Satisfy the configured witness receipt threshold.
 8. Build a proof bundle.
 
 Use `Identifier::anchor`, `finalize_anchor`, and witness notification helpers where possible.
@@ -1066,7 +1041,7 @@ hearsay verify revocation embassy-knows-george.hsy revoke-embassy-knows-george.h
 | 2 | CLI usage error |
 | 10 | Invalid schema or malformed bundle |
 | 20 | Cryptographic or semantic verification failure |
-| 30 | Witness or watcher unavailable / insufficient receipt tally |
+| 30 | Witness unavailable / insufficient receipt tally |
 | 40 | Action valid but pending required approvals |
 | 50 | Stale controller set, conflicting event, or replay |
 | 60 | Insecure key-file permissions |
@@ -1095,7 +1070,7 @@ hearsay --home .demo/zarinah identity create --alias zarinah
 hearsay --home .demo/george  identity create --alias george
 ```
 
-Assert that every identity has at least two valid witness receipts.
+Assert that every identity satisfies the configured witness receipt threshold.
 
 ### Phase C: create the Embassy
 
@@ -1310,8 +1285,8 @@ Acceptance criteria:
 - a transferable AID is created;
 - current and next private seeds are persisted;
 - the inception event commits to the next key;
-- three witnesses are configured;
-- at least two receipts are validated;
+- at least one witness is configured;
+- the configured receipt threshold is validated;
 - private seeds are not printed;
 - the command works again only by loading existing state, not by silently replacing the AID.
 
@@ -1490,7 +1465,7 @@ Test:
 Test:
 
 - individual inception with next commitment;
-- receipt collection from two of three witnesses;
+- receipt collection satisfying the configured witness threshold;
 - individual rotation;
 - interaction-event anchoring;
 - group inception with one controller;
@@ -1533,7 +1508,7 @@ The verifier must reject:
 - an approval referencing a stale controller set;
 - a proposal with only one valid approval;
 - an organization event that is KERI-valid but lacks Hearsay approval evidence;
-- fewer than two witness receipts;
+- fewer witness receipts than the configured threshold;
 - a receipt for a different event digest;
 - a malformed or duplicated KEL event;
 - a challenge response for the wrong nonce;
@@ -1630,7 +1605,7 @@ Deliver:
 - health checks;
 - one KERIOX smoke test.
 
-Exit criterion: one local identifier can incept and obtain two witness receipts.
+Exit criterion: one local identifier can incept and satisfy its configured witness threshold.
 
 ### Milestone 2: Individual identity and storage
 
@@ -1719,7 +1694,7 @@ The MVP is complete only when all items below are true.
 - [ ] The local infrastructure starts with one command.
 - [ ] Theo, Zarinah, and George receive stable transferable AIDs.
 - [ ] Every inception has a next-key commitment.
-- [ ] Witness receipt tally is two of three.
+- [ ] Witness receipt tally satisfies the configured threshold.
 - [ ] Contact and challenge-response flows work.
 - [ ] Theo can issue `KnowsV1` about George.
 - [ ] Embassy has a distinct stable group AID.
@@ -1761,7 +1736,7 @@ Record
 KERI
   Organization KEL: valid
   Anchor event: sequence 2, digest E...
-  Witness receipts: 2 of 3 required, 3 found
+  Witness receipts: 1 required, 1 found
   KERI group threshold at event: 1
 
 Hearsay governance

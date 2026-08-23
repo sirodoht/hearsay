@@ -9,7 +9,7 @@ use serde_json::Value;
 /// that independent CLI homes never share private state, survive process
 /// restarts, and let a fresh verifier reconstruct a KEL from witness data.
 #[test]
-#[ignore = "requires local KERIOX witness and watcher containers"]
+#[ignore = "requires the local KERIOX witness container"]
 fn creates_three_isolated_transferable_identities() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
@@ -31,7 +31,7 @@ fn creates_three_isolated_transferable_identities() {
         );
         assert_eq!(created["identity"]["aid"], loaded["identity"]["aid"]);
         assert_eq!(created["identity"]["next_key_committed"], true);
-        assert!(created["identity"]["witness_receipts"].as_u64().unwrap() >= 2);
+        assert!(created["identity"]["witness_receipts"].as_u64().unwrap() >= 1);
         identities.push(created);
     }
 
@@ -55,7 +55,7 @@ fn creates_three_isolated_transferable_identities() {
         ["identity", "verify", george],
     );
     assert_eq!(verified["identity"]["aid"], george);
-    assert!(verified["identity"]["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(verified["identity"]["witness_receipts"].as_u64().unwrap() >= 1);
 }
 
 fn run_json<const N: usize>(home: &Path, config: &Path, args: [&str; N]) -> Value {

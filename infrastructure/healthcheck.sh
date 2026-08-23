@@ -11,6 +11,3 @@ check() {
 }
 
 check "witness-1" "http://127.0.0.1:3232/info"
-check "witness-2" "http://127.0.0.1:3233/info"
-check "witness-3" "http://127.0.0.1:3234/info"
-check "watcher" "http://127.0.0.1:3235/info"

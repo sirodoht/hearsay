@@ -12,7 +12,7 @@ use hearsay::{
 use serde_json::Value;
 
 #[test]
-#[ignore = "requires local KERIOX witness and watcher containers"]
+#[ignore = "requires the local KERIOX witness container"]
 fn individual_knows_proof_verifies_fresh_and_after_rotation() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
@@ -71,7 +71,7 @@ fn individual_knows_proof_verifies_fresh_and_after_rotation() {
     );
     assert_eq!(issued["attestation"]["issuer"], theo_aid);
     assert_eq!(issued["attestation"]["subject"], george_aid);
-    assert!(issued["attestation"]["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(issued["attestation"]["witness_receipts"].as_u64().unwrap() >= 1);
     assert_public_bundle_excludes_private_seeds(
         &proof,
         &[
@@ -154,7 +154,7 @@ fn individual_knows_proof_verifies_fresh_and_after_rotation() {
     assert_eq!(revoked["revocation"]["historical_attestation_valid"], true);
     assert_eq!(revoked["revocation"]["lifecycle_status"], "revoked");
     assert_eq!(revoked["revocation"]["issuer"], theo_aid);
-    assert!(revoked["revocation"]["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(revoked["revocation"]["witness_receipts"].as_u64().unwrap() >= 1);
 
     let verified_revocation = run_json_owned(
         &root.path().join("fresh-revocation-verifier"),

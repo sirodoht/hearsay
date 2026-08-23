@@ -2,13 +2,14 @@
 
 Hearsay is a local Rust CLI prototype for stable KERI identities, explicit
 organization governance, and personally-known attestations. It uses the
-published KERIOX `0.17.13` libraries and builds its local witness/watcher image
+published KERIOX `0.17.13` libraries and builds its local witness image
 from the matching `v0.17.13` release tag.
 
 The current CLI can create, persist, rotate, reload, and independently verify
 transferable individual identities. Every establishment event commits to an
-independent next key and requires at least two receipts from the three
-configured local witnesses. Contact bundles and one-time challenge-response
+independent next key and requires the configured receipt threshold from one or
+more witnesses. The default local network uses one witness and requires its
+receipt. Contact bundles and one-time challenge-response
 bundles support public KEL exchange and proof of current control.
 
 ## Local network
@@ -16,7 +17,7 @@ bundles support public KEL exchange and proof of current control.
 Start the KERIOX services and generate their AID-based configuration:
 
 ```bash
-docker compose -f infrastructure/docker-compose.yml up -d --build --wait
+docker compose -f infrastructure/docker-compose.yml up -d --build --wait --remove-orphans
 ./infrastructure/generate-config.sh
 ```
 
@@ -207,8 +208,8 @@ Finalization with one valid approval exits with code `40` and publishes no KERI
 event. Duplicate controller approvals never increase the tally. With both
 approvals, one controller signs the exact candidate event under KERI threshold
 `1`; the proof verifier separately requires both Hearsay signatures, the exact
-proposal and candidate digest, the version-2 controller history, and at least
-two witness receipts. A KERI-valid event with one approval removed from its
+proposal and candidate digest, the version-2 controller history, and the
+configured witness receipt threshold. A KERI-valid event with one approval removed from its
 proof is not a valid Hearsay organization action.
 
 ## Revocation proofs
@@ -297,9 +298,11 @@ writes seed files with mode `0600`, and refuses to load group- or
 world-readable key files unless `--allow-insecure-permissions` is explicitly
 provided. Seeds are never included in command output, bundles, or fixtures.
 
-The three witnesses are local containers, not independent operators. Their
-receipt threshold improves protocol coverage but does not provide operational
-independence.
+The default witness is a local container and therefore a single availability
+and observation point. Deployments can configure additional witnesses and a
+receipt threshold between one and the number configured. A multi-witness setup
+only provides operational independence when those witnesses are run by
+independent operators.
 
 The Embassy KERI group signing threshold is `1`. After Zarinah is added,
 Hearsay governance and the KERI event threshold remain separate policy layers:

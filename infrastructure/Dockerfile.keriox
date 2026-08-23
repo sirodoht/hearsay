@@ -10,8 +10,7 @@ RUN cargo build \
     --locked \
     --release \
     --manifest-path /build/source/Cargo.toml \
-    --package witness \
-    --package watcher
+    --package witness
 
 FROM debian:12-slim
 RUN apt-get update \
@@ -19,6 +18,4 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /build/source/target/release/witness /app/witness
-COPY --from=build /build/source/target/release/watcher /app/watcher
 COPY --from=build /build/source/components/witness/witness.yml /app/witness.yml
-COPY --from=build /build/source/components/watcher/watcher.yml /app/watcher.yml

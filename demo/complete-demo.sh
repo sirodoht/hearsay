@@ -58,7 +58,7 @@ run_verifier_json() {
 
 phase "Phase A: reset and start pinned KERIOX infrastructure"
 "$script_dir/reset-demo.sh"
-docker compose -f "$compose_file" up -d --build --wait
+docker compose -f "$compose_file" up -d --build --wait --remove-orphans
 "$project_dir/infrastructure/healthcheck.sh"
 "$project_dir/infrastructure/generate-config.sh" "$network"
 cargo build --locked --manifest-path "$project_dir/Cargo.toml"
@@ -68,8 +68,8 @@ theo_created="$(run_json "$demo_dir/theo" identity create --alias theo)"
 zarinah_created="$(run_json "$demo_dir/zarinah" identity create --alias zarinah)"
 george_created="$(run_json "$demo_dir/george" identity create --alias george)"
 for created in "$theo_created" "$zarinah_created" "$george_created"; do
-  assert_json "$created" '.ok == true and .identity.witness_receipts >= 2' \
-    "each individual identity must have at least two witness receipts"
+  assert_json "$created" '.ok == true and .identity.witness_receipts >= 1' \
+    "each individual identity must have the configured witness receipt"
 done
 theo_aid="$(jq -er '.identity.aid' <<<"$theo_created")"
 zarinah_aid="$(jq -er '.identity.aid' <<<"$zarinah_created")"
@@ -79,7 +79,7 @@ printf 'Theo: %s\nZarinah: %s\nGeorge: %s\n' "$theo_aid" "$zarinah_aid" "$george
 phase "Phase C: create the distinct Embassy group identity"
 embassy_created="$(run_json "$demo_dir/theo" org create embassy --controller theo)"
 assert_json "$embassy_created" \
-  ".ok == true and .organization.aid != \"$theo_aid\" and .organization.controller_set_version == 1 and .organization.controllers == [\"$theo_aid\"] and .organization.witness_receipts >= 2" \
+  ".ok == true and .organization.aid != \"$theo_aid\" and .organization.controller_set_version == 1 and .organization.controllers == [\"$theo_aid\"] and .organization.witness_receipts >= 1" \
   "Embassy must be distinct, witnessed, and initially controlled only by Theo"
 embassy_aid="$(jq -er '.organization.aid' <<<"$embassy_created")"
 printf 'Embassy: %s\n' "$embassy_aid"
@@ -95,7 +95,7 @@ run_json "$demo_dir/zarinah" org controller accept "$invitation" \
 controller_finalized="$(run_json "$demo_dir/theo" org controller finalize embassy \
   "$invitation" "$acceptance" --out "$controller_proof")"
 assert_json "$controller_finalized" \
-  ".ok == true and .controller_change.organization == \"$embassy_aid\" and .controller_change.controller_set_version == 2 and .controller_change.controllers == [\"$theo_aid\", \"$zarinah_aid\"] and .controller_change.hearsay_approval_threshold == 2 and .controller_change.keri_group_threshold == 1 and .controller_change.witness_receipts >= 2" \
+  ".ok == true and .controller_change.organization == \"$embassy_aid\" and .controller_change.controller_set_version == 2 and .controller_change.controllers == [\"$theo_aid\", \"$zarinah_aid\"] and .controller_change.hearsay_approval_threshold == 2 and .controller_change.keri_group_threshold == 1 and .controller_change.witness_receipts >= 1" \
   "controller addition must retain Embassy and establish the 2-of-2 Hearsay policy"
 
 phase "Phase E: prove George's current control"
@@ -117,7 +117,7 @@ theo_proof="$demo_dir/theo-knows-george.hsy"
 theo_issued="$(run_json "$demo_dir/theo" attest knows "$george_aid" \
   --issuer theo --out "$theo_proof")"
 assert_json "$theo_issued" \
-  ".ok == true and .attestation.issuer == \"$theo_aid\" and .attestation.subject == \"$george_aid\" and .attestation.witness_receipts >= 2" \
+  ".ok == true and .attestation.issuer == \"$theo_aid\" and .attestation.subject == \"$george_aid\" and .attestation.witness_receipts >= 1" \
   "Theo's attestation must bind the correct AIDs and be witnessed"
 
 phase "Phase G: require both controllers for the Embassy attestation"
@@ -171,7 +171,7 @@ assert_json "$organization_verified" \
 
 phase "Phase I: rotate Theo and preserve historical validity"
 rotated="$(run_json "$demo_dir/theo" identity rotate --alias theo)"
-assert_json "$rotated" ".ok == true and .identity.aid == \"$theo_aid\" and .identity.witness_receipts >= 2" \
+assert_json "$rotated" ".ok == true and .identity.aid == \"$theo_aid\" and .identity.witness_receipts >= 1" \
   "Theo's rotation must retain his AID and receipt tally"
 reset_verifier
 historical="$(run_verifier_json verify attestation "$theo_proof")"

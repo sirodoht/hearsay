@@ -1,22 +1,10 @@
 {
-  "schema": "hearsay.network/v1",
-  "witness_threshold": 2,
+  "schema": "hearsay.network/v2",
+  "witness_threshold": 1,
   "witnesses": [
     {
       "aid": "<witness-1-aid>",
       "url": "http://127.0.0.1:3232/"
-    },
-    {
-      "aid": "<witness-2-aid>",
-      "url": "http://127.0.0.1:3233/"
-    },
-    {
-      "aid": "<witness-3-aid>",
-      "url": "http://127.0.0.1:3234/"
     }
-  ],
-  "watcher": {
-    "aid": "<watcher-aid>",
-    "url": "http://127.0.0.1:3235/"
-  }
+  ]
 }

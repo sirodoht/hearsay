@@ -5,15 +5,16 @@ use keri_controller::{
     config::ControllerConfig,
     controller::Controller,
     identifier::{nontransferable::NontransferableIdentifier, Identifier},
-    BasicPrefix, CesrPrimitive, IdentifierPrefix, Oobi, SeedPrefix, SelfSigningPrefix,
+    BasicPrefix, CesrPrimitive, IdentifierPrefix, SeedPrefix, SelfSigningPrefix,
 };
 use keri_core::{
     actor::{event_generator, parse_event_stream, possible_response::PossibleResponse},
     event::{
-        event_data::EventData,
+        event_data::{inception::InceptionEvent, EventData},
         sections::{
             seal::{DigestSeal, EventSeal, Seal},
             threshold::SignatureThreshold,
+            InceptionWitnessConfig,
         },
     },
     event_message::{
@@ -42,7 +43,7 @@ pub enum SmokeError {
     InfrastructureUnavailable(String),
     #[error("KERI error: identifier witnesses do not match the configured network")]
     WitnessSetMismatch,
-    #[error("KERI error: identifier witness threshold is {0}; expected 2")]
+    #[error("KERI error: identifier witness threshold is {0}; expected configured threshold")]
     WitnessThreshold(u64),
     #[error("KERI error: transferable identifier has no next-key commitment")]
     MissingNextCommitment,
@@ -179,7 +180,6 @@ pub async fn incept_identity(
 
     identifier.notify_witnesses().await.map_err(keriox_error)?;
     collect_receipts(&mut identifier, &signer, network, required_receipts).await?;
-    register_watcher(&identifier, &signer, network).await?;
     describe_identifier(&identifier, network)
 }
 
@@ -436,7 +436,7 @@ where
     if participant.current_public_keys().map_err(keriox_error)? != [participant_key] {
         return Err(SmokeError::PreRotationMismatch);
     }
-    let mut witnesses = network
+    let witnesses = network
         .witnesses
         .iter()
         .map(|endpoint| match &endpoint.aid {
@@ -446,29 +446,34 @@ where
         .collect::<Result<Vec<_>, _>>()?;
     // A one-participant group otherwise has the same keys, thresholds, and
     // witnesses as its founder and would serialize to the founder's exact
-    // inception event. Reverse the equivalent witness ordering to give the
-    // group inception its own self-addressing prefix while preserving the
-    // configured witness set and receipt policy.
-    witnesses.reverse();
-    let (inception, exchanges) = participant
-        .incept_group(
-            Vec::new(),
-            1,
-            Some(1),
-            Some(witnesses),
-            Some(network.witness_threshold),
-            None,
-        )
+    // inception event. Anchor the founder's establishment state in the group
+    // inception so the organization receives its own self-addressing prefix
+    // without weakening or changing the founder's pre-rotation commitment.
+    let participant_state = participant
+        .find_state(participant.id())
         .map_err(keriox_error)?;
-    if !exchanges.is_empty() {
-        return Err(SmokeError::Keriox(
-            "single-controller group unexpectedly created multisig exchanges".to_owned(),
-        ));
+    let founder_establishment = participant
+        .get_last_establishment_event_seal()
+        .map_err(keriox_error)?;
+    let inception = InceptionEvent {
+        key_config: participant_state.current,
+        witness_config: InceptionWitnessConfig {
+            tally: SignatureThreshold::Simple(network.witness_threshold),
+            initial_witnesses: witnesses,
+        },
+        inception_configuration: Vec::new(),
+        data: vec![Seal::Event(founder_establishment)],
     }
+    .incept_self_addressing(
+        said::derivation::HashFunctionCode::Blake3_256.into(),
+        said::version::format::SerializationFormats::JSON,
+    )
+    .map_err(keriox_error)?;
+    let inception_bytes = inception.encode().map_err(keriox_error)?;
     let signature =
-        SelfSigningPrefix::Ed25519Sha512(signer.sign(inception.as_bytes()).map_err(keriox_error)?);
+        SelfSigningPrefix::Ed25519Sha512(signer.sign(&inception_bytes).map_err(keriox_error)?);
     let group_id = participant
-        .finalize_group_incept(inception.as_bytes(), signature, Vec::new())
+        .finalize_group_incept(&inception_bytes, signature, Vec::new())
         .await
         .map_err(keriox_error)?;
     participant.notify_witnesses().await.map_err(keriox_error)?;
@@ -1311,29 +1316,6 @@ async fn collect_receipts_for(
     })
 }
 
-async fn register_watcher(
-    identifier: &Identifier,
-    signer: &Signer,
-    network: &NetworkConfig,
-) -> Result<(), SmokeError> {
-    identifier
-        .resolve_oobi(&Oobi::Location(network.watcher.oobi()))
-        .await
-        .map_err(keriox_error)?;
-    let watcher_event = identifier
-        .add_watcher(network.watcher.aid.clone())
-        .map_err(keriox_error)?;
-    let watcher_signature = SelfSigningPrefix::Ed25519Sha512(
-        signer
-            .sign(watcher_event.as_bytes())
-            .map_err(keriox_error)?,
-    );
-    identifier
-        .finalize_add_watcher(watcher_event.as_bytes(), watcher_signature)
-        .await
-        .map_err(keriox_error)
-}
-
 pub(crate) fn describe_identifier(
     identifier: &Identifier,
     network: &NetworkConfig,
@@ -1356,7 +1338,7 @@ pub(crate) fn describe_identifier(
         return Err(SmokeError::WitnessSetMismatch);
     }
     match state.witness_config.tally {
-        SignatureThreshold::Simple(2) => {}
+        SignatureThreshold::Simple(threshold) if threshold == network.witness_threshold => {}
         SignatureThreshold::Simple(other) => return Err(SmokeError::WitnessThreshold(other)),
         SignatureThreshold::Weighted(_) => return Err(SmokeError::WitnessThreshold(0)),
     }

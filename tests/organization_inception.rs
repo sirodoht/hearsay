@@ -7,7 +7,7 @@ use std::{
 use serde_json::Value;
 
 #[test]
-#[ignore = "requires local KERIOX witness and watcher containers"]
+#[ignore = "requires the local KERIOX witness container"]
 fn creates_distinct_witnessed_organization_and_controller_set() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
@@ -34,7 +34,7 @@ fn creates_distinct_witnessed_organization_and_controller_set() {
     assert_eq!(organization["controller_set_version"], 1);
     assert_eq!(organization["hearsay_approval_threshold"], 1);
     assert_eq!(organization["keri_group_threshold"], 1);
-    assert!(organization["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(organization["witness_receipts"].as_u64().unwrap() >= 1);
 
     let loaded = run_json(&theo_home, &config, ["org", "show", "embassy"]);
     assert_eq!(loaded["organization"], *organization);
@@ -45,7 +45,7 @@ fn creates_distinct_witnessed_organization_and_controller_set() {
         ["identity", "verify", organization_aid],
     );
     assert_eq!(verified["identity"]["aid"], organization_aid);
-    assert!(verified["identity"]["witness_receipts"].as_u64().unwrap() >= 2);
+    assert!(verified["identity"]["witness_receipts"].as_u64().unwrap() >= 1);
 
     let duplicate = run(
         &theo_home,
