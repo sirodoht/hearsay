@@ -5,6 +5,8 @@ use keri_controller::IdentifierPrefix;
 use serde::Serialize;
 
 use crate::{
+    challenge::{self, ChallengeError, ChallengeView},
+    contact::{self, ContactError},
     identity::{self, IdentityError, IdentityView},
     store::{Home, StoreError},
 };
@@ -39,12 +41,43 @@ pub struct Cli {
 enum Command {
     /// Create, inspect, rotate, export, import, or verify identities.
     Identity(IdentityArgs),
+    /// Create, answer, or verify a live control challenge.
+    Challenge(ChallengeArgs),
 }
 
 #[derive(Debug, Args)]
 struct IdentityArgs {
     #[command(subcommand)]
     command: IdentityCommand,
+}
+
+#[derive(Debug, Args)]
+struct ChallengeArgs {
+    #[command(subcommand)]
+    command: ChallengeCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum ChallengeCommand {
+    /// Create a fresh challenge for an expected responder AID.
+    Create {
+        responder: IdentifierPrefix,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Sign an exact challenge with the responder's current key.
+    Respond {
+        challenge: PathBuf,
+        #[arg(long)]
+        alias: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Verify that a response matches a challenge and current responder KEL.
+    Verify {
+        challenge: PathBuf,
+        response: PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -61,12 +94,30 @@ enum IdentityCommand {
     },
     /// Resolve and validate an AID's KEL and witness receipts.
     Verify { aid: IdentifierPrefix },
+    /// Rotate to the previously committed next key and commit a future key.
+    Rotate {
+        #[arg(long)]
+        alias: String,
+    },
+    /// Export public contact, KEL, endpoint, and receipt evidence.
+    ExportContact {
+        #[arg(long)]
+        alias: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Import and validate a public contact bundle.
+    ImportContact { bundle: PathBuf },
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum CliError {
     #[error(transparent)]
     Identity(#[from] IdentityError),
+    #[error(transparent)]
+    Contact(#[from] ContactError),
+    #[error(transparent)]
+    Challenge(#[from] ChallengeError),
     #[error("State error: cannot determine a default home; pass --home or set HEARSAY_HOME")]
     MissingHome,
 }
@@ -76,6 +127,11 @@ struct JsonError<'a> {
     ok: bool,
     code: &'a str,
     message: String,
+}
+
+enum CommandOutput {
+    Identity(&'static str, IdentityView),
+    Challenge(&'static str, ChallengeView),
 }
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
@@ -91,20 +147,59 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
         .transpose()
         .map_err(|error| IdentityError::Store(StoreError::Other(error.to_string())))?;
 
-    let (action, view, warn_plaintext) = match cli.command {
+    let (output, warn_plaintext) = match cli.command {
         Command::Identity(args) => match args.command {
             IdentityCommand::Create { alias } => {
                 let (view, warn_plaintext) = identity::create(&home, &config_path, &alias).await?;
-                ("created", view, warn_plaintext)
+                (CommandOutput::Identity("created", view), warn_plaintext)
             }
             IdentityCommand::Show { alias } => {
                 let view = identity::show(&home, &config_path, &alias)?;
-                ("found", view, false)
+                (CommandOutput::Identity("found", view), false)
             }
             IdentityCommand::Verify { aid } => {
                 let view = identity::verify(&home, &config_path, aid).await?;
-                ("valid", view, false)
+                (CommandOutput::Identity("valid", view), false)
             }
+            IdentityCommand::Rotate { alias } => {
+                let view = identity::rotate(&home, &config_path, &alias).await?;
+                (CommandOutput::Identity("rotated", view), false)
+            }
+            IdentityCommand::ExportContact { alias, out } => {
+                let view = contact::export(&home, &config_path, &alias, &out)?;
+                (CommandOutput::Identity("contact-exported", view), false)
+            }
+            IdentityCommand::ImportContact { bundle } => {
+                let view = contact::import(&home, &config_path, &bundle)?;
+                (CommandOutput::Identity("contact-imported", view), false)
+            }
+        },
+        Command::Challenge(args) => match args.command {
+            ChallengeCommand::Create { responder, out } => (
+                CommandOutput::Challenge("created", challenge::create(&home, responder, &out)?),
+                false,
+            ),
+            ChallengeCommand::Respond {
+                challenge: challenge_path,
+                alias,
+                out,
+            } => (
+                CommandOutput::Challenge(
+                    "responded",
+                    challenge::respond(&home, &challenge_path, &alias, &out)?,
+                ),
+                false,
+            ),
+            ChallengeCommand::Verify {
+                challenge: challenge_path,
+                response,
+            } => (
+                CommandOutput::Challenge(
+                    "valid",
+                    challenge::verify(&home, &challenge_path, &response)?,
+                ),
+                false,
+            ),
         },
     };
     drop(quiet_stdout);
@@ -113,7 +208,7 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
             "Warning: this local prototype stores CESR private seeds unencrypted; filesystem permissions are the only at-rest protection."
         );
     }
-    print_identity(action, &view, cli.json, cli.verbose);
+    print_output(output, cli.json, cli.verbose);
     Ok(())
 }
 
@@ -121,11 +216,35 @@ impl CliError {
     pub fn exit_code(&self) -> i32 {
         match self {
             Self::Identity(IdentityError::Store(StoreError::InsecurePermissions { .. })) => 60,
+            Self::Contact(ContactError::Store(StoreError::InsecurePermissions { .. })) => 60,
+            Self::Challenge(ChallengeError::Store(StoreError::InsecurePermissions { .. })) => 60,
             Self::Identity(IdentityError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
+            Self::Contact(ContactError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )) => 30,
+            Self::Challenge(ChallengeError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )) => 30,
             Self::Identity(IdentityError::Keriox(_)) => 20,
-            Self::Identity(IdentityError::Store(_)) | Self::MissingHome => 10,
+            Self::Contact(ContactError::Keriox(_)) => 20,
+            Self::Challenge(ChallengeError::Keriox(_) | ChallengeError::Verification(_)) => 20,
+            Self::Identity(IdentityError::Store(_))
+            | Self::Contact(
+                ContactError::Store(_)
+                | ContactError::Bundle(_)
+                | ContactError::Json(_)
+                | ContactError::Schema(_)
+                | ContactError::RootMismatch,
+            )
+            | Self::Challenge(
+                ChallengeError::Store(_)
+                | ChallengeError::Bundle(_)
+                | ChallengeError::Json(_)
+                | ChallengeError::Schema(_),
+            )
+            | Self::MissingHome => 10,
         }
     }
 
@@ -145,6 +264,40 @@ impl CliError {
             message: self.to_string(),
         })
         .expect("JSON error serialization cannot fail")
+    }
+}
+
+fn print_output(output: CommandOutput, json: bool, verbose: bool) {
+    match output {
+        CommandOutput::Identity(action, view) => print_identity(action, &view, json, verbose),
+        CommandOutput::Challenge(action, view) => {
+            if json {
+                #[derive(Serialize)]
+                struct Output<'a> {
+                    ok: bool,
+                    action: &'a str,
+                    challenge: &'a ChallengeView,
+                }
+                println!(
+                    "{}",
+                    serde_json::to_string(&Output {
+                        ok: true,
+                        action,
+                        challenge: &view,
+                    })
+                    .expect("challenge JSON serialization cannot fail")
+                );
+            } else {
+                println!("Challenge: {action}");
+                println!("Challenge SAID: {}", view.challenge_said);
+                println!("Challenger: {}", view.challenger);
+                println!("Responder: {}", view.responder);
+                if let Some(response) = view.response_said {
+                    println!("Response SAID: {response}");
+                }
+                println!("Current-control proof valid: {}", view.valid);
+            }
+        }
     }
 }
 

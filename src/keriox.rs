@@ -8,8 +8,10 @@ use keri_controller::{
     BasicPrefix, CesrPrimitive, IdentifierPrefix, Oobi, SeedPrefix, SelfSigningPrefix,
 };
 use keri_core::{
-    actor::possible_response::PossibleResponse, event::sections::threshold::SignatureThreshold,
-    event_message::signed_event_message::Notice, signer::Signer,
+    actor::{parse_event_stream, possible_response::PossibleResponse},
+    event::sections::threshold::SignatureThreshold,
+    event_message::signed_event_message::{Message, Notice},
+    signer::Signer,
 };
 use rand::{rngs::OsRng, RngCore};
 
@@ -31,6 +33,8 @@ pub enum SmokeError {
     WitnessThreshold(u64),
     #[error("KERI error: transferable identifier has no next-key commitment")]
     MissingNextCommitment,
+    #[error("KERI error: stored next seed does not match the KEL pre-rotation commitment")]
+    PreRotationMismatch,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize)]
@@ -105,6 +109,119 @@ pub fn describe_stored_identity(
     network: &NetworkConfig,
 ) -> Result<SmokeResult, SmokeError> {
     let (_controller, identifier) = load_identifier(store_path, aid)?;
+    describe_identifier(&identifier, network)
+}
+
+pub fn export_kel(
+    store_path: &Path,
+    aid: IdentifierPrefix,
+    network: &NetworkConfig,
+) -> Result<(Vec<u8>, SmokeResult), SmokeError> {
+    let (_controller, identifier) = load_identifier(store_path, aid.clone())?;
+    let kel = identifier
+        .get_own_kel()
+        .ok_or_else(|| SmokeError::MissingKel(aid.to_str()))?;
+    let bytes = kel.into_iter().try_fold(
+        Vec::new(),
+        |mut bytes, notice| -> Result<Vec<u8>, SmokeError> {
+            bytes.extend(Message::Notice(notice).to_cesr().map_err(keriox_error)?);
+            Ok(bytes)
+        },
+    )?;
+    let result = describe_identifier(&identifier, network)?;
+    Ok((bytes, result))
+}
+
+pub fn import_and_verify_kel(
+    network: &NetworkConfig,
+    store_path: &Path,
+    aid: IdentifierPrefix,
+    kel: &[u8],
+) -> Result<SmokeResult, SmokeError> {
+    network.validate()?;
+    let controller = new_controller(store_path)?;
+    let messages = parse_event_stream(kel).map_err(keriox_error)?;
+    if messages.is_empty() {
+        return Err(SmokeError::MissingKel(aid.to_str()));
+    }
+    for message in messages {
+        if !matches!(message, Message::Notice(_)) {
+            return Err(SmokeError::Keriox(
+                "contact KEL contains a non-notice message".to_owned(),
+            ));
+        }
+        controller
+            .known_events
+            .process(&message)
+            .map_err(keriox_error)?;
+    }
+    let identifier = Identifier::new(
+        aid,
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    describe_identifier(&identifier, network)
+}
+
+pub async fn rotate_identity(
+    network: &NetworkConfig,
+    store_path: &Path,
+    aid: IdentifierPrefix,
+    new_current_seed: &SeedPrefix,
+    new_next_seed: &SeedPrefix,
+) -> Result<SmokeResult, SmokeError> {
+    network.validate()?;
+    let (_controller, mut identifier) = load_identifier(store_path, aid)?;
+    let current_signer = Signer::new_with_seed(new_current_seed).map_err(keriox_error)?;
+    let next_signer = Signer::new_with_seed(new_next_seed).map_err(keriox_error)?;
+    let current_key = BasicPrefix::Ed25519(current_signer.public_key());
+    let next_key = BasicPrefix::Ed25519(next_signer.public_key());
+    let state = identifier
+        .find_state(identifier.id())
+        .map_err(keriox_error)?;
+    let next_hashes = state.current.next_keys_data.next_keys_hashes();
+
+    // Recovery path: the KERI event committed successfully, but the process
+    // stopped before the two seed files were promoted.
+    if state.current.public_keys == [current_key.clone()]
+        && next_hashes.len() == 1
+        && next_hashes[0].verify_binding(next_key.to_str().as_bytes())
+    {
+        return describe_identifier(&identifier, network);
+    }
+    if next_hashes.len() != 1 || !next_hashes[0].verify_binding(current_key.to_str().as_bytes()) {
+        return Err(SmokeError::PreRotationMismatch);
+    }
+
+    let event = identifier
+        .rotate(
+            vec![current_key],
+            vec![next_key],
+            1,
+            Vec::new(),
+            Vec::new(),
+            network.witness_threshold,
+        )
+        .await
+        .map_err(keriox_error)?;
+    let signature = SelfSigningPrefix::Ed25519Sha512(
+        current_signer
+            .sign(event.as_bytes())
+            .map_err(keriox_error)?,
+    );
+    identifier
+        .finalize_rotate(event.as_bytes(), signature)
+        .await
+        .map_err(keriox_error)?;
+    identifier.notify_witnesses().await.map_err(keriox_error)?;
+    collect_receipts(
+        &mut identifier,
+        &current_signer,
+        network,
+        network.witness_threshold as usize,
+    )
+    .await?;
     describe_identifier(&identifier, network)
 }
 
@@ -242,7 +359,7 @@ async fn register_watcher(
         .map_err(keriox_error)
 }
 
-fn describe_identifier(
+pub(crate) fn describe_identifier(
     identifier: &Identifier,
     network: &NetworkConfig,
 ) -> Result<SmokeResult, SmokeError> {

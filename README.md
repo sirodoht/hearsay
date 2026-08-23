@@ -5,10 +5,11 @@ organization governance, and personally-known attestations. It uses the
 published KERIOX `0.17.13` libraries and builds its local witness/watcher image
 from the matching `v0.17.13` release tag.
 
-The current CLI can create, persist, reload, and independently verify
-transferable individual identities. Every inception commits to an independent
-next key and requires at least two receipts from the three configured local
-witnesses.
+The current CLI can create, persist, rotate, reload, and independently verify
+transferable individual identities. Every establishment event commits to an
+independent next key and requires at least two receipts from the three
+configured local witnesses. Contact bundles and one-time challenge-response
+bundles support public KEL exchange and proof of current control.
 
 ## Local network
 
@@ -48,6 +49,47 @@ To resolve and validate an AID from an otherwise empty verifier home:
   --config config/local-network.json \
   identity verify E...
 ```
+
+Rotate atomically to the previously committed next key:
+
+```bash
+./target/debug/hearsay \
+  --home .demo/theo \
+  --config config/local-network.json \
+  identity rotate --alias theo
+```
+
+The rotation journal remains until both the witnessed KERI event and the local
+current/future seed promotion succeed. Rerunning `identity rotate` completes an
+interrupted promotion without generating a conflicting event.
+
+## Contacts and current-control challenges
+
+```bash
+# George exports only public KEL, receipt, and endpoint material.
+./target/debug/hearsay --home .demo/george \
+  --config config/local-network.json \
+  identity export-contact --alias george --out george.contact.hsy
+
+# Theo validates and imports George's public history.
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  identity import-contact george.contact.hsy
+
+./target/debug/hearsay --home .demo/theo \
+  challenge create "$GEORGE_AID" --out george.challenge.hsy
+
+./target/debug/hearsay --home .demo/george \
+  challenge respond george.challenge.hsy --alias george \
+  --out george.response.hsy
+
+./target/debug/hearsay --home .demo/theo \
+  challenge verify george.challenge.hsy george.response.hsy
+```
+
+Challenge nonces are 32 random bytes. Responses sign the exact challenge SAID
+and nonce using the responder's current establishment key; a response cannot
+be reused for another challenge or AID.
 
 Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are

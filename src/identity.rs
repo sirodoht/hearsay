@@ -67,6 +67,40 @@ pub fn show(home: &Home, config_path: &Path, alias: &str) -> Result<IdentityView
     Ok(view(Some(alias.to_owned()), result))
 }
 
+pub async fn rotate(
+    home: &Home,
+    config_path: &Path,
+    alias: &str,
+) -> Result<IdentityView, IdentityError> {
+    let network = NetworkConfig::load(config_path)?;
+    let (stored, existing_journal) = home.load_identity_for_rotation(alias)?;
+    let journal = match existing_journal {
+        Some(journal) => journal,
+        None => home.prepare_rotation(
+            alias,
+            stored.metadata.aid.clone(),
+            stored.next_seed.clone(),
+            keriox::generate_seed(),
+        )?,
+    };
+    if journal.aid != stored.metadata.aid {
+        return Err(StoreError::Other(
+            "rotation journal AID does not match stored identity".to_owned(),
+        )
+        .into());
+    }
+    let result = keriox::rotate_identity(
+        &network,
+        &stored.db_path,
+        stored.metadata.aid,
+        &journal.new_current_seed,
+        &journal.new_next_seed,
+    )
+    .await?;
+    home.finish_rotation(alias, &journal, result.witness_receipts)?;
+    Ok(view(Some(alias.to_owned()), result))
+}
+
 pub async fn verify(
     home: &Home,
     config_path: &Path,

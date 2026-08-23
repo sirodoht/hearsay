@@ -12,4 +12,5 @@ HEARSAY_NETWORK_CONFIG="$project_dir/config/local-network.json" \
   cargo test \
     --test infrastructure_smoke \
     --test identity_inception \
+    --test rotation_challenge \
     -- --ignored --nocapture

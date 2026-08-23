@@ -34,6 +34,8 @@ pub enum StoreError {
     },
     #[error("State error: unsupported identity metadata schema {0:?}")]
     Schema(String),
+    #[error("State error: identity {0:?} has an unfinished rotation; rerun identity rotate")]
+    PendingRotation(String),
     #[error(
         "Security error: key file {path} has mode {mode:o}; expected 600 (use --allow-insecure-permissions only for this local prototype)"
     )]
@@ -57,6 +59,15 @@ pub struct StoredIdentity {
     pub current_seed: SeedPrefix,
     pub next_seed: SeedPrefix,
     pub db_path: PathBuf,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct RotationJournal {
+    pub schema: String,
+    pub aid: IdentifierPrefix,
+    pub new_current_seed: SeedPrefix,
+    pub new_next_seed: SeedPrefix,
 }
 
 #[derive(Clone, Debug)]
@@ -117,6 +128,76 @@ impl Home {
     }
 
     pub fn load_identity(&self, alias: &str) -> Result<StoredIdentity, StoreError> {
+        if self.rotation_journal_path(alias).exists() {
+            return Err(StoreError::PendingRotation(alias.to_owned()));
+        }
+        self.load_identity_unchecked(alias)
+    }
+
+    pub fn load_identity_for_rotation(
+        &self,
+        alias: &str,
+    ) -> Result<(StoredIdentity, Option<RotationJournal>), StoreError> {
+        let stored = self.load_identity_unchecked(alias)?;
+        let path = self.rotation_journal_path(alias);
+        let journal = path.exists().then(|| read_json(&path)).transpose()?;
+        Ok((stored, journal))
+    }
+
+    pub fn prepare_rotation(
+        &self,
+        alias: &str,
+        aid: IdentifierPrefix,
+        new_current_seed: SeedPrefix,
+        new_next_seed: SeedPrefix,
+    ) -> Result<RotationJournal, StoreError> {
+        let journal = RotationJournal {
+            schema: "hearsay.rotation-journal/v1".to_owned(),
+            aid,
+            new_current_seed,
+            new_next_seed,
+        };
+        let path = self.rotation_journal_path(alias);
+        write_private(
+            &path,
+            &serde_json::to_vec_pretty(&journal).map_err(|source| StoreError::Json {
+                path: path.display().to_string(),
+                source,
+            })?,
+        )?;
+        Ok(journal)
+    }
+
+    pub fn finish_rotation(
+        &self,
+        alias: &str,
+        journal: &RotationJournal,
+        witness_receipts: usize,
+    ) -> Result<(), StoreError> {
+        let directory = self.identity_dir(alias);
+        write_private(
+            &directory.join("priv_key"),
+            format!("{}\n", journal.new_current_seed.to_str()).as_bytes(),
+        )?;
+        write_private(
+            &directory.join("next_priv_key"),
+            format!("{}\n", journal.new_next_seed.to_str()).as_bytes(),
+        )?;
+        let metadata_path = directory.join("identity.json");
+        let mut metadata: IdentityMetadata = read_json(&metadata_path)?;
+        metadata.witness_receipts = witness_receipts;
+        write_private(
+            &metadata_path,
+            &serde_json::to_vec_pretty(&metadata).map_err(|source| StoreError::Json {
+                path: metadata_path.display().to_string(),
+                source,
+            })?,
+        )?;
+        fs::remove_file(self.rotation_journal_path(alias))
+            .map_err(|source| write_error(self.rotation_journal_path(alias), source))
+    }
+
+    fn load_identity_unchecked(&self, alias: &str) -> Result<StoredIdentity, StoreError> {
         validate_alias(alias)?;
         let directory = self.identity_dir(alias);
         if !directory.is_dir() {
@@ -159,6 +240,43 @@ impl Home {
         Ok(path)
     }
 
+    pub fn identity_aliases(&self) -> Result<Vec<String>, StoreError> {
+        let root = self.root.join("keri");
+        let entries = fs::read_dir(&root).map_err(|source| read_error(&root, source))?;
+        let mut aliases = entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().join("identity.json").is_file())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect::<Vec<_>>();
+        aliases.sort();
+        Ok(aliases)
+    }
+
+    pub fn save_contact(
+        &self,
+        aid: &IdentifierPrefix,
+        contact_json: &[u8],
+        kel: &[u8],
+    ) -> Result<(), StoreError> {
+        let stem = aid.to_str();
+        write_private(
+            &self.root.join("contacts").join(format!("{stem}.json")),
+            contact_json,
+        )?;
+        write_private(
+            &self.root.join("contacts").join(format!("{stem}.cesr")),
+            kel,
+        )
+    }
+
+    pub fn load_contact_kel(&self, aid: &IdentifierPrefix) -> Result<Vec<u8>, StoreError> {
+        let path = self
+            .root
+            .join("contacts")
+            .join(format!("{}.cesr", aid.to_str()));
+        fs::read(&path).map_err(|source| read_error(path, source))
+    }
+
     pub fn mark_key_warning_shown(&self) -> Result<bool, StoreError> {
         let marker = self.root.join(".plaintext-key-warning-shown");
         if marker.exists() {
@@ -170,6 +288,10 @@ impl Home {
 
     fn identity_dir(&self, alias: &str) -> PathBuf {
         self.root.join("keri").join(alias)
+    }
+
+    fn rotation_journal_path(&self, alias: &str) -> PathBuf {
+        self.identity_dir(alias).join("rotation-journal.json")
     }
 
     fn check_key_permissions(&self, path: &Path) -> Result<(), StoreError> {
