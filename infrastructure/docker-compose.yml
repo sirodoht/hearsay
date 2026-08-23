@@ -1,0 +1,115 @@
+name: hearsay-keriox
+
+x-keriox-image: &keriox-image
+  image: hearsay/keriox-infrastructure:0.17.13
+  build:
+    context: .
+    dockerfile: Dockerfile.keriox
+    args:
+      KERIOX_TAG: v0.17.13
+      KERIOX_TAG_COMMIT: b25ba2b1b276706cbe103bc185224071a5e73579
+
+services:
+  witness-1:
+    <<: *keriox-image
+    command:
+      - /app/witness
+      - --config-file
+      - /app/witness.yml
+      - --db-path
+      - /data
+      - --public-url
+      - http://127.0.0.1:3232/
+      - --http-port
+      - "3232"
+      - --seed
+      - ArwXoACJgOleVZ2PY7kXn7rA0II0mHYDhc6WrBH8fDAc
+    ports:
+      - "3232:3232"
+    volumes:
+      - witness-1-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3232/info"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  witness-2:
+    <<: *keriox-image
+    command:
+      - /app/witness
+      - --config-file
+      - /app/witness.yml
+      - --db-path
+      - /data
+      - --public-url
+      - http://127.0.0.1:3233/
+      - --http-port
+      - "3232"
+      - --seed
+      - ArwXoACJgOleVZ2PY7kXn7rA0II0mHYDhc6WrBH8fDAd
+    ports:
+      - "3233:3232"
+    volumes:
+      - witness-2-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3232/info"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  witness-3:
+    <<: *keriox-image
+    command:
+      - /app/witness
+      - --config-file
+      - /app/witness.yml
+      - --db-path
+      - /data
+      - --public-url
+      - http://127.0.0.1:3234/
+      - --http-port
+      - "3232"
+      - --seed
+      - A6zz7M08-HQSFq92sJ8KJOT2cZ47x7pXFQLPB0pckB3Q
+    ports:
+      - "3234:3232"
+    volumes:
+      - witness-3-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3232/info"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  watcher:
+    <<: *keriox-image
+    command:
+      - /app/watcher
+      - --config-file
+      - /app/watcher.yml
+      - --db-path
+      - /data
+      - --tel-storage-path
+      - /data/tel
+      - --public-url
+      - http://127.0.0.1:3235/
+      - --http-port
+      - "3236"
+      - --seed
+      - Alntkt3u6dDgiQxTATr01dy8M72uuaZEf9eTdM-70Gk8
+    ports:
+      - "3235:3236"
+    volumes:
+      - watcher-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3236/info"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+volumes:
+  witness-1-data:
+  witness-2-data:
+  witness-3-data:
+  watcher-data:

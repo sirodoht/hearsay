@@ -1,0 +1,5 @@
+/target/
+/.demo/
+/config/local-network.json
+/infrastructure/data/
+.DS_Store
