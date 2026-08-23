@@ -133,6 +133,44 @@ from Theo's individual AID. Both its inception and controller-set anchor are
 witnessed; a fresh verifier can reconstruct the group KEL with `identity
 verify <organization-aid>`.
 
+Add Zarinah only through an invitation she explicitly accepts:
+
+```bash
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  org controller invite embassy --controller "$ZARINAH_AID" \
+  --out zarinah-controller-invite.hsy
+
+./target/debug/hearsay --home .demo/zarinah \
+  --config config/local-network.json \
+  org controller accept zarinah-controller-invite.hsy --alias zarinah \
+  --out zarinah-controller-acceptance.hsy
+
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  org controller finalize embassy zarinah-controller-invite.hsy \
+  zarinah-controller-acceptance.hsy \
+  --out embassy-controller-addition-proof.hsy
+
+./target/debug/hearsay --home .demo/verifier \
+  --config config/local-network.json \
+  verify controller-set embassy-controller-addition-proof.hsy
+```
+
+The invitation is signed by Theo's current individual key; the acceptance is
+signed by Zarinah's current individual key and binds her exact establishment
+state. Finalization verifies both signatures before changing the group. A
+used acceptance cannot be replayed. Verifying the resulting public proof also
+imports the validated organization metadata into that local home, which is how
+an offline controller receives the finalized version-2 state.
+
+KERIOX requires a rotation to reveal exactly the keys committed by the prior
+establishment event. Because the initial group commits only Theo's next key,
+controller addition uses a witnessed preparation rotation followed by the
+effective witnessed rotation whose key ordering is `[Theo, Zarinah]`. Both
+events retain the Embassy prefix. A later witnessed interaction event anchors
+the version-2 controller set.
+
 Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are
 ignored by Git.

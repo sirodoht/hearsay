@@ -8,15 +8,20 @@ use keri_controller::{
     BasicPrefix, CesrPrimitive, IdentifierPrefix, Oobi, SeedPrefix, SelfSigningPrefix,
 };
 use keri_core::{
-    actor::{parse_event_stream, possible_response::PossibleResponse},
+    actor::{event_generator, parse_event_stream, possible_response::PossibleResponse},
     event::{
         event_data::EventData,
         sections::{
-            seal::{DigestSeal, Seal},
+            seal::{DigestSeal, EventSeal, Seal},
             threshold::SignatureThreshold,
         },
     },
-    event_message::signed_event_message::{Message, Notice},
+    event_message::{
+        cesr_adapter::{parse_event_type, EventType},
+        msg::KeriEvent,
+        signed_event_message::{Message, Notice},
+    },
+    prefix::IndexedSignature,
     signer::Signer,
 };
 use rand::{rngs::OsRng, RngCore};
@@ -71,6 +76,36 @@ pub struct GroupResult {
     pub witness_receipts: usize,
     pub kel: Vec<u8>,
     pub keri_threshold: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct GroupTransitionResult {
+    pub organization: IdentifierPrefix,
+    pub preparation_sequence: u64,
+    pub preparation_digest: String,
+    pub effective_sequence: u64,
+    pub effective_digest: said::SelfAddressingIdentifier,
+    pub controller_set_anchor_sequence: u64,
+    pub controller_set_anchor_digest: String,
+    pub witness_receipts: usize,
+    pub kel: Vec<u8>,
+    pub founder_kel: Vec<u8>,
+    pub keri_threshold: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct GroupEventEvidence {
+    pub public_keys: Vec<BasicPrefix>,
+    pub signature_threshold: u64,
+    pub witness_receipts: usize,
+}
+
+pub struct GroupControllerAddition<'a> {
+    pub group_id: IdentifierPrefix,
+    pub founder_aid: IdentifierPrefix,
+    pub founder_current_seed: &'a SeedPrefix,
+    pub founder_next_seed: &'a SeedPrefix,
+    pub new_controller_key: BasicPrefix,
 }
 
 pub fn generate_seed() -> SeedPrefix {
@@ -148,6 +183,160 @@ pub fn export_kel(
     let bytes = export_identifier_kel(&identifier)?;
     let result = describe_identifier(&identifier, network)?;
     Ok((bytes, result))
+}
+
+pub fn export_kel_with_establishment(
+    store_path: &Path,
+    aid: IdentifierPrefix,
+    network: &NetworkConfig,
+) -> Result<(Vec<u8>, SmokeResult, EventSeal), SmokeError> {
+    let (_controller, identifier) = load_identifier(store_path, aid)?;
+    let bytes = export_identifier_kel(&identifier)?;
+    let result = describe_identifier(&identifier, network)?;
+    let establishment = identifier
+        .get_last_establishment_event_seal()
+        .map_err(keriox_error)?;
+    Ok((bytes, result, establishment))
+}
+
+pub fn last_establishment_seal(
+    store_path: &Path,
+    aid: IdentifierPrefix,
+) -> Result<EventSeal, SmokeError> {
+    let (_controller, identifier) = load_identifier(store_path, aid)?;
+    identifier
+        .get_last_establishment_event_seal()
+        .map_err(keriox_error)
+}
+
+pub fn current_public_keys(
+    store_path: &Path,
+    aid: IdentifierPrefix,
+) -> Result<Vec<BasicPrefix>, SmokeError> {
+    let (_controller, identifier) = load_identifier(store_path, aid)?;
+    identifier.current_public_keys().map_err(keriox_error)
+}
+
+pub fn verification_controller(store_path: &Path) -> Result<Controller, SmokeError> {
+    new_controller(store_path)
+}
+
+pub fn current_public_keys_from(
+    controller: &Controller,
+    aid: IdentifierPrefix,
+) -> Result<Vec<BasicPrefix>, SmokeError> {
+    let identifier = Identifier::new(
+        aid,
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    identifier.current_public_keys().map_err(keriox_error)
+}
+
+pub fn establishment_key(store_path: &Path, seal: &EventSeal) -> Result<BasicPrefix, SmokeError> {
+    let controller = new_controller(store_path)?;
+    establishment_key_from(&controller, seal)
+}
+
+pub fn establishment_key_from(
+    controller: &Controller,
+    seal: &EventSeal,
+) -> Result<BasicPrefix, SmokeError> {
+    let timestamped = controller
+        .known_events
+        .storage
+        .get_event_at_sn(&seal.prefix, seal.sn)
+        .ok_or_else(|| SmokeError::MissingKel(seal.prefix.to_str()))?;
+    let event = timestamped.signed_event_message.event_message;
+    if event.digest().map_err(keriox_error)? != seal.event_digest() {
+        return Err(SmokeError::Keriox(
+            "establishment reference digest does not match its KEL event".to_owned(),
+        ));
+    }
+    let keys = match event.data.event_data {
+        EventData::Icp(value) => value.key_config.public_keys,
+        EventData::Rot(value) => value.key_config.public_keys,
+        EventData::Dip(value) => value.inception_data.key_config.public_keys,
+        EventData::Drt(value) => value.key_config.public_keys,
+        EventData::Ixn(_) => {
+            return Err(SmokeError::Keriox(
+                "referenced key state is not an establishment event".to_owned(),
+            ));
+        }
+    };
+    if keys.len() != 1 {
+        return Err(SmokeError::Keriox(
+            "individual establishment event must contain exactly one key".to_owned(),
+        ));
+    }
+    Ok(keys[0].clone())
+}
+
+pub fn inspect_group_rotation(
+    store_path: &Path,
+    group_id: IdentifierPrefix,
+    sequence: u64,
+    digest: &said::SelfAddressingIdentifier,
+) -> Result<GroupEventEvidence, SmokeError> {
+    let controller = new_controller(store_path)?;
+    inspect_group_rotation_from(&controller, group_id, sequence, digest)
+}
+
+pub fn inspect_group_rotation_from(
+    controller: &Controller,
+    group_id: IdentifierPrefix,
+    sequence: u64,
+    digest: &said::SelfAddressingIdentifier,
+) -> Result<GroupEventEvidence, SmokeError> {
+    let identifier = Identifier::new(
+        group_id.clone(),
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    let kel = identifier
+        .get_own_kel()
+        .ok_or_else(|| SmokeError::MissingKel(group_id.to_str()))?;
+    kel.into_iter()
+        .find_map(|notice| match notice {
+            Notice::Event(event)
+                if event.event_message.data.get_sn() == sequence
+                    && event
+                        .event_message
+                        .digest()
+                        .map(|found| found == *digest)
+                        .unwrap_or(false) =>
+            {
+                match &event.event_message.data.event_data {
+                    EventData::Rot(rotation) => {
+                        let signature_threshold = match rotation.key_config.threshold {
+                            SignatureThreshold::Simple(value) => value,
+                            SignatureThreshold::Weighted(_) => return None,
+                        };
+                        Some(Ok(GroupEventEvidence {
+                            public_keys: rotation.key_config.public_keys.clone(),
+                            signature_threshold,
+                            witness_receipts: event
+                                .witness_receipts
+                                .as_ref()
+                                .map(Vec::len)
+                                .unwrap_or(0),
+                        }))
+                    }
+                    _ => Some(Err(SmokeError::Keriox(
+                        "controller set references a non-rotation group event".to_owned(),
+                    ))),
+                }
+            }
+            _ => None,
+        })
+        .transpose()?
+        .ok_or_else(|| {
+            SmokeError::Keriox(
+                "controller set effective rotation is absent from the organization KEL".to_owned(),
+            )
+        })
 }
 
 pub async fn anchor_record(
@@ -329,6 +518,206 @@ where
     ))
 }
 
+pub async fn add_group_controller<T, F>(
+    network: &NetworkConfig,
+    store_path: &Path,
+    addition: GroupControllerAddition<'_>,
+    make_controller_set: F,
+) -> Result<(GroupTransitionResult, T), SmokeError>
+where
+    F: FnOnce(
+        u64,
+        &said::SelfAddressingIdentifier,
+    ) -> Result<(said::SelfAddressingIdentifier, T), SmokeError>,
+{
+    network.validate()?;
+    let group_id = addition.group_id;
+    let (controller, mut participant) = load_identifier(store_path, addition.founder_aid)?;
+    let current_signer =
+        Signer::new_with_seed(addition.founder_current_seed).map_err(keriox_error)?;
+    let next_signer = Signer::new_with_seed(addition.founder_next_seed).map_err(keriox_error)?;
+    let current_key = BasicPrefix::Ed25519(current_signer.public_key());
+    let next_key = BasicPrefix::Ed25519(next_signer.public_key());
+    let initial_state = participant.find_state(&group_id).map_err(keriox_error)?;
+    let initial_next = initial_state.current.next_keys_data.next_keys_hashes();
+    if initial_next.len() != 1 {
+        return Err(SmokeError::PreRotationMismatch);
+    }
+    let (preparation_key, preparation_signer) =
+        if initial_next[0].verify_binding(current_key.to_str().as_bytes()) {
+            (current_key.clone(), &current_signer)
+        } else if initial_next[0].verify_binding(next_key.to_str().as_bytes()) {
+            (next_key.clone(), &next_signer)
+        } else {
+            return Err(SmokeError::PreRotationMismatch);
+        };
+
+    // KERI requires every rotation's current key list to reveal the exact
+    // commitments from the preceding establishment event. The initial group
+    // committed only the founder's next key, so first reveal that key and
+    // commit the authoritative two-controller ordering for the next event.
+    let preparation = parse_key_event(
+        event_generator::rotate(
+            initial_state,
+            vec![preparation_key],
+            vec![current_key.clone(), addition.new_controller_key.clone()],
+            1,
+            Vec::new(),
+            Vec::new(),
+            network.witness_threshold,
+        )
+        .map_err(keriox_error)?
+        .as_bytes(),
+    )?;
+    publish_group_event(
+        &controller,
+        &mut participant,
+        &group_id,
+        &preparation,
+        (preparation_signer, 0),
+        (&current_signer, network),
+    )
+    .await?;
+    let preparation_digest = preparation.digest().map_err(keriox_error)?.to_string();
+
+    // The effective rotation reveals Theo and Zarinah at indexes 0 and 1.
+    // It retains KERIOX threshold 1 while the separately anchored Hearsay
+    // controller set raises application approval policy to 2-of-2.
+    let effective = parse_key_event(
+        event_generator::rotate(
+            participant.find_state(&group_id).map_err(keriox_error)?,
+            vec![current_key.clone(), addition.new_controller_key.clone()],
+            vec![next_key, addition.new_controller_key],
+            1,
+            Vec::new(),
+            Vec::new(),
+            network.witness_threshold,
+        )
+        .map_err(keriox_error)?
+        .as_bytes(),
+    )?;
+    publish_group_event(
+        &controller,
+        &mut participant,
+        &group_id,
+        &effective,
+        (&current_signer, 0),
+        (&current_signer, network),
+    )
+    .await?;
+    let effective_digest = effective.digest().map_err(keriox_error)?;
+    let effective_sequence = effective.data.get_sn();
+    let (controller_set_said, value) = make_controller_set(effective_sequence, &effective_digest)?;
+
+    let anchor = participant
+        .known_events
+        .anchor_with_seal(
+            &group_id,
+            &[Seal::Digest(DigestSeal::new(controller_set_said.clone()))],
+        )
+        .map_err(keriox_error)?;
+    publish_group_event(
+        &controller,
+        &mut participant,
+        &group_id,
+        &anchor,
+        (&current_signer, 0),
+        (&current_signer, network),
+    )
+    .await?;
+
+    let group_identifier = Identifier::new(
+        group_id.clone(),
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    let (anchor_sequence, anchor_digest, anchor_receipts) =
+        find_anchor(&group_identifier, &controller_set_said)?;
+    let state = group_identifier
+        .find_state(&group_id)
+        .map_err(keriox_error)?;
+    let keri_threshold = match state.current.threshold {
+        SignatureThreshold::Simple(value) => value,
+        SignatureThreshold::Weighted(_) => {
+            return Err(SmokeError::Keriox(
+                "weighted group thresholds are outside the MVP".to_owned(),
+            ));
+        }
+    };
+    Ok((
+        GroupTransitionResult {
+            organization: group_id.clone(),
+            preparation_sequence: preparation.data.get_sn(),
+            preparation_digest,
+            effective_sequence,
+            effective_digest,
+            controller_set_anchor_sequence: anchor_sequence,
+            controller_set_anchor_digest: anchor_digest,
+            witness_receipts: anchor_receipts,
+            kel: export_kel_for(&participant, &group_id)?,
+            founder_kel: export_identifier_kel(&participant)?,
+            keri_threshold,
+        },
+        value,
+    ))
+}
+
+async fn publish_group_event(
+    controller: &Controller,
+    participant: &mut Identifier,
+    group_id: &IdentifierPrefix,
+    event: &KeriEvent<keri_core::event::KeyEvent>,
+    authorization: (&Signer, usize),
+    mailbox: (&Signer, &NetworkConfig),
+) -> Result<(), SmokeError> {
+    let (event_signer, signer_index) = authorization;
+    let (mailbox_signer, network) = mailbox;
+    let signature = SelfSigningPrefix::Ed25519Sha512(
+        event_signer
+            .sign(&event.encode().map_err(keriox_error)?)
+            .map_err(keriox_error)?,
+    );
+    controller
+        .known_events
+        .finalize_key_event(event, &signature, signer_index)
+        .map_err(keriox_error)?;
+    let signed = event.sign(
+        vec![IndexedSignature::new_both_same(
+            signature,
+            signer_index as u16,
+        )],
+        None,
+        None,
+    );
+    let witnesses = controller
+        .known_events
+        .get_current_witness_list(group_id)
+        .map_err(keriox_error)?;
+    controller
+        .communication
+        .publish(witnesses, &signed)
+        .await
+        .map_err(keriox_error)?;
+    collect_receipts_for(
+        participant,
+        group_id,
+        mailbox_signer,
+        network,
+        network.witness_threshold as usize,
+    )
+    .await
+}
+
+fn parse_key_event(bytes: &[u8]) -> Result<KeriEvent<keri_core::event::KeyEvent>, SmokeError> {
+    match parse_event_type(bytes).map_err(keriox_error)? {
+        EventType::KeyEvent(event) => Ok(event),
+        _ => Err(SmokeError::Keriox(
+            "generated group event was not a KERI key event".to_owned(),
+        )),
+    }
+}
+
 fn export_identifier_kel(identifier: &Identifier) -> Result<Vec<u8>, SmokeError> {
     let kel = identifier
         .get_own_kel()
@@ -401,8 +790,17 @@ pub fn import_and_verify_kel(
     aid: IdentifierPrefix,
     kel: &[u8],
 ) -> Result<SmokeResult, SmokeError> {
-    network.validate()?;
     let controller = new_controller(store_path)?;
+    import_and_verify_kel_into(network, &controller, aid, kel)
+}
+
+pub fn import_and_verify_kel_into(
+    network: &NetworkConfig,
+    controller: &Controller,
+    aid: IdentifierPrefix,
+    kel: &[u8],
+) -> Result<SmokeResult, SmokeError> {
+    network.validate()?;
     let messages = parse_event_stream(kel).map_err(keriox_error)?;
     if messages.is_empty() {
         return Err(SmokeError::MissingKel(aid.to_str()));
@@ -425,6 +823,20 @@ pub fn import_and_verify_kel(
         controller.communication.clone(),
     );
     describe_identifier(&identifier, network)
+}
+
+pub fn find_anchor_from(
+    controller: &Controller,
+    aid: IdentifierPrefix,
+    record_said: &said::SelfAddressingIdentifier,
+) -> Result<(u64, String, usize), SmokeError> {
+    let identifier = Identifier::new(
+        aid,
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    find_anchor(&identifier, record_said)
 }
 
 pub async fn rotate_identity(
@@ -497,6 +909,31 @@ pub async fn resolve_and_verify_identity(
 ) -> Result<SmokeResult, SmokeError> {
     network.validate()?;
     let controller = new_controller(store_path)?;
+    resolve_identity_into(network, &controller, aid).await
+}
+
+pub async fn resolve_and_export_identity(
+    network: &NetworkConfig,
+    store_path: &Path,
+    aid: IdentifierPrefix,
+) -> Result<(Vec<u8>, SmokeResult), SmokeError> {
+    network.validate()?;
+    let controller = new_controller(store_path)?;
+    let result = resolve_identity_into(network, &controller, aid.clone()).await?;
+    let identifier = Identifier::new(
+        aid,
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    Ok((export_identifier_kel(&identifier)?, result))
+}
+
+async fn resolve_identity_into(
+    network: &NetworkConfig,
+    controller: &Controller,
+    aid: IdentifierPrefix,
+) -> Result<SmokeResult, SmokeError> {
     let query_signer = Signer::new();
     let query_identity = NontransferableIdentifier::new(
         BasicPrefix::Ed25519NT(query_signer.public_key()),

@@ -368,6 +368,26 @@ impl Home {
         fs::read(&path).map_err(|source| read_error(path, source))
     }
 
+    pub fn acceptance_was_used(&self, said: &str) -> Result<bool, StoreError> {
+        validate_record_key(said)?;
+        Ok(self
+            .root
+            .join("envelopes")
+            .join(format!("used-acceptance-{said}"))
+            .exists())
+    }
+
+    pub fn mark_acceptance_used(&self, said: &str) -> Result<(), StoreError> {
+        validate_record_key(said)?;
+        write_private(
+            &self
+                .root
+                .join("envelopes")
+                .join(format!("used-acceptance-{said}")),
+            b"used\n",
+        )
+    }
+
     pub fn mark_key_warning_shown(&self) -> Result<bool, StoreError> {
         let marker = self.root.join(".plaintext-key-warning-shown");
         if marker.exists() {
@@ -461,6 +481,18 @@ pub fn validate_alias(alias: &str) -> Result<(), StoreError> {
         return Err(StoreError::InvalidAlias(alias.to_owned()));
     }
     Ok(())
+}
+
+fn validate_record_key(value: &str) -> Result<(), StoreError> {
+    if !value.is_empty()
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+    {
+        Ok(())
+    } else {
+        Err(StoreError::Other("invalid record key".to_owned()))
+    }
 }
 
 fn create_private_dir(path: &Path) -> Result<(), StoreError> {

@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub const KNOWS_SCHEMA: &str = "hearsay.knows/v1";
 pub const CONTROLLER_SET_SCHEMA: &str = "hearsay.controller-set/v1";
+pub const CONTROLLER_INVITATION_SCHEMA: &str = "hearsay.controller-invitation/v1";
+pub const CONTROLLER_ACCEPTANCE_SCHEMA: &str = "hearsay.controller-acceptance/v1";
 
 #[derive(Debug, thiserror::Error)]
 pub enum DomainError {
@@ -52,6 +54,41 @@ pub struct GroupKeyMapEntry {
 pub struct EffectiveGroupEvent {
     pub sequence: u64,
     pub event_digest: SelfAddressingIdentifier,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct KeyStateReference {
+    pub sequence: u64,
+    pub event_digest: SelfAddressingIdentifier,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, SAD)]
+#[serde(deny_unknown_fields)]
+pub struct ControllerInvitationV1 {
+    pub schema: String,
+    #[said]
+    pub said: Option<SelfAddressingIdentifier>,
+    pub organization: IdentifierPrefix,
+    pub inviter: IdentifierPrefix,
+    pub invitee: IdentifierPrefix,
+    pub current_controller_set: SelfAddressingIdentifier,
+    pub proposed_controllers: Vec<IdentifierPrefix>,
+    pub approval_threshold: u64,
+    pub nonce: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, SAD)]
+#[serde(deny_unknown_fields)]
+pub struct ControllerAcceptanceV1 {
+    pub schema: String,
+    #[said]
+    pub said: Option<SelfAddressingIdentifier>,
+    pub invitation: SelfAddressingIdentifier,
+    pub organization: IdentifierPrefix,
+    pub controller: IdentifierPrefix,
+    pub controller_key_state: KeyStateReference,
+    pub nonce: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, SAD)]
@@ -150,6 +187,56 @@ impl ControllerSetV1 {
         Ok(record)
     }
 
+    pub fn transition(
+        previous: &ControllerSetV1,
+        invitation: &ControllerInvitationV1,
+        acceptance: &ControllerAcceptanceV1,
+        sequence: u64,
+        event_digest: SelfAddressingIdentifier,
+    ) -> Result<Self, DomainError> {
+        previous.validate()?;
+        invitation.validate()?;
+        acceptance.validate()?;
+        if previous.version != 1
+            || invitation.organization != previous.organization
+            || invitation.current_controller_set != *previous.said()
+            || acceptance.invitation != *invitation.said()
+            || acceptance.organization != previous.organization
+            || acceptance.controller != invitation.invitee
+        {
+            return Err(DomainError::Policy(
+                "controller transition records do not form one version-1 to version-2 change"
+                    .to_owned(),
+            ));
+        }
+        let mut record = Self {
+            schema: CONTROLLER_SET_SCHEMA.to_owned(),
+            said: None,
+            organization: previous.organization.clone(),
+            version: 2,
+            previous: Some(previous.said().clone()),
+            controllers: invitation.proposed_controllers.clone(),
+            approval_threshold: invitation.approval_threshold,
+            group_key_map: invitation
+                .proposed_controllers
+                .iter()
+                .cloned()
+                .enumerate()
+                .map(|(index, controller)| GroupKeyMapEntry { index, controller })
+                .collect(),
+            effective_group_event: EffectiveGroupEvent {
+                sequence,
+                event_digest,
+            },
+            invitation: Some(invitation.said().clone()),
+            acceptance: Some(acceptance.said().clone()),
+            nonce: random_nonce(),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate()?;
+        Ok(record)
+    }
+
     pub fn validate(&self) -> Result<(), DomainError> {
         if self.schema != CONTROLLER_SET_SCHEMA {
             return Err(DomainError::Schema(self.schema.clone()));
@@ -212,6 +299,106 @@ impl ControllerSetV1 {
     }
 }
 
+impl ControllerInvitationV1 {
+    pub fn new(
+        organization: IdentifierPrefix,
+        inviter: IdentifierPrefix,
+        invitee: IdentifierPrefix,
+        current_controller_set: SelfAddressingIdentifier,
+    ) -> Result<Self, DomainError> {
+        let mut record = Self {
+            schema: CONTROLLER_INVITATION_SCHEMA.to_owned(),
+            said: None,
+            organization,
+            inviter: inviter.clone(),
+            invitee: invitee.clone(),
+            current_controller_set,
+            proposed_controllers: vec![inviter, invitee],
+            approval_threshold: 2,
+            nonce: random_nonce(),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate()?;
+        Ok(record)
+    }
+
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if self.schema != CONTROLLER_INVITATION_SCHEMA {
+            return Err(DomainError::Schema(self.schema.clone()));
+        }
+        validate_nonce(&self.nonce)?;
+        if self.inviter == self.invitee
+            || self.proposed_controllers != [self.inviter.clone(), self.invitee.clone()]
+            || self.approval_threshold != 2
+        {
+            return Err(DomainError::Policy(
+                "controller invitation requires one distinct invitee, authoritative inviter/invitee ordering, and threshold 2"
+                    .to_owned(),
+            ));
+        }
+        validate_record_said(
+            self.said.as_ref(),
+            self.derivation_data(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON),
+        )
+    }
+
+    pub fn canonical_json(&self) -> Result<Vec<u8>, DomainError> {
+        self.validate()?;
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    pub fn said(&self) -> &SelfAddressingIdentifier {
+        self.said.as_ref().expect("validated records have a SAID")
+    }
+}
+
+impl ControllerAcceptanceV1 {
+    pub fn new(
+        invitation: &ControllerInvitationV1,
+        controller: IdentifierPrefix,
+        controller_key_state: KeyStateReference,
+    ) -> Result<Self, DomainError> {
+        invitation.validate()?;
+        if controller != invitation.invitee {
+            return Err(DomainError::Policy(
+                "controller acceptance signer must be the invitation invitee".to_owned(),
+            ));
+        }
+        let mut record = Self {
+            schema: CONTROLLER_ACCEPTANCE_SCHEMA.to_owned(),
+            said: None,
+            invitation: invitation.said().clone(),
+            organization: invitation.organization.clone(),
+            controller,
+            controller_key_state,
+            nonce: random_nonce(),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate()?;
+        Ok(record)
+    }
+
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if self.schema != CONTROLLER_ACCEPTANCE_SCHEMA {
+            return Err(DomainError::Schema(self.schema.clone()));
+        }
+        validate_nonce(&self.nonce)?;
+        validate_record_said(
+            self.said.as_ref(),
+            self.derivation_data(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON),
+        )
+    }
+
+    pub fn canonical_json(&self) -> Result<Vec<u8>, DomainError> {
+        self.validate()?;
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    pub fn said(&self) -> &SelfAddressingIdentifier {
+        self.said.as_ref().expect("validated records have a SAID")
+    }
+}
+
 pub fn random_nonce() -> String {
     let mut bytes = [0_u8; 32];
     OsRng.fill_bytes(&mut bytes);
@@ -226,6 +413,17 @@ pub fn validate_nonce(nonce: &str) -> Result<(), DomainError> {
         return Err(DomainError::Nonce);
     }
     Ok(())
+}
+
+fn validate_record_said(
+    said: Option<&SelfAddressingIdentifier>,
+    derivation_data: Vec<u8>,
+) -> Result<(), DomainError> {
+    if matches!(said, Some(said) if said.verify_binding(&derivation_data)) {
+        Ok(())
+    } else {
+        Err(DomainError::Said)
+    }
 }
 
 #[cfg(test)]
@@ -313,5 +511,48 @@ mod tests {
 
         record.approval_threshold = 2;
         assert!(matches!(record.validate(), Err(DomainError::Policy(_))));
+    }
+
+    #[test]
+    fn controller_transition_requires_invitation_acceptance_and_exact_ordering() {
+        let organization = aid("EDe97LT2jAfzZVorE1rnEHvBc064wWnGelgCY2o5hGSb");
+        let theo = aid("EO4QMbnknbi7Lq8f6yzO1jbuwfiBrNT98GEFg-nK0sXI");
+        let zarinah = aid("EBaTj8rG8VZSmO6UHFGxtLJ5xGwk9nOlD4YbG7T8xv7N");
+        let digest: SelfAddressingIdentifier = "EL_zd3eUYyqLREPc6K7ds3NZ2k6VYi8UwPTZkFb_f5f0"
+            .parse()
+            .unwrap();
+        let previous =
+            ControllerSetV1::initial(organization.clone(), theo.clone(), 0, digest.clone())
+                .unwrap();
+        let invitation = ControllerInvitationV1::new(
+            organization,
+            theo,
+            zarinah.clone(),
+            previous.said().clone(),
+        )
+        .unwrap();
+        let acceptance = ControllerAcceptanceV1::new(
+            &invitation,
+            zarinah,
+            KeyStateReference {
+                sequence: 0,
+                event_digest: digest.clone(),
+            },
+        )
+        .unwrap();
+        let current =
+            ControllerSetV1::transition(&previous, &invitation, &acceptance, 3, digest).unwrap();
+
+        current.validate().unwrap();
+        assert_eq!(current.version, 2);
+        assert_eq!(current.approval_threshold, 2);
+        assert_eq!(current.controllers, invitation.proposed_controllers);
+        assert_eq!(current.previous.as_ref(), Some(previous.said()));
+        assert_eq!(current.invitation.as_ref(), Some(invitation.said()));
+        assert_eq!(current.acceptance.as_ref(), Some(acceptance.said()));
+
+        let mut invalid = invitation;
+        invalid.proposed_controllers.swap(0, 1);
+        assert!(matches!(invalid.validate(), Err(DomainError::Policy(_))));
     }
 }

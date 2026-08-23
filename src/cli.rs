@@ -9,7 +9,7 @@ use crate::{
     challenge::{self, ChallengeError, ChallengeView},
     contact::{self, ContactError},
     identity::{self, IdentityError, IdentityView},
-    organization::{self, OrganizationError, OrganizationView},
+    organization::{self, ControllerOperationView, OrganizationError, OrganizationView},
     store::{Home, StoreError},
 };
 
@@ -110,6 +110,42 @@ enum OrgCommand {
     },
     /// Show the current organization identity and controller policy.
     Show { alias: String },
+    /// Invite, accept, or finalize a controller change.
+    Controller(OrgControllerArgs),
+}
+
+#[derive(Debug, Args)]
+struct OrgControllerArgs {
+    #[command(subcommand)]
+    command: OrgControllerCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum OrgControllerCommand {
+    /// Invite one new controller under the current organization policy.
+    Invite {
+        alias: String,
+        #[arg(long)]
+        controller: IdentifierPrefix,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Validate an invitation and explicitly accept controller responsibility.
+    Accept {
+        invitation: PathBuf,
+        #[arg(long)]
+        alias: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Verify consent and publish the stable-AID controller transition.
+    Finalize {
+        alias: String,
+        invitation: PathBuf,
+        acceptance: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -134,6 +170,8 @@ struct VerifyArgs {
 enum VerifyCommand {
     /// Verify an individual or organization attestation proof.
     Attestation { proof: PathBuf },
+    /// Verify a controller-set transition from public evidence.
+    ControllerSet { proof: PathBuf },
 }
 
 #[derive(Debug, Subcommand)]
@@ -194,6 +232,7 @@ enum CommandOutput {
     Challenge(&'static str, ChallengeView),
     Attestation(&'static str, AttestationView),
     Organization(&'static str, OrganizationView),
+    Controller(&'static str, ControllerOperationView),
 }
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
@@ -291,12 +330,76 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 ),
                 false,
             ),
+            OrgCommand::Controller(args) => match args.command {
+                OrgControllerCommand::Invite {
+                    alias,
+                    controller,
+                    out,
+                } => (
+                    CommandOutput::Controller(
+                        "invited",
+                        organization::invite_controller(
+                            &home,
+                            &config_path,
+                            &alias,
+                            controller,
+                            &out,
+                        )
+                        .await?,
+                    ),
+                    false,
+                ),
+                OrgControllerCommand::Accept {
+                    invitation,
+                    alias,
+                    out,
+                } => (
+                    CommandOutput::Controller(
+                        "accepted",
+                        organization::accept_controller(
+                            &home,
+                            &config_path,
+                            &invitation,
+                            &alias,
+                            &out,
+                        )?,
+                    ),
+                    false,
+                ),
+                OrgControllerCommand::Finalize {
+                    alias,
+                    invitation,
+                    acceptance,
+                    out,
+                } => (
+                    CommandOutput::Controller(
+                        "finalized",
+                        organization::finalize_controller(
+                            &home,
+                            &config_path,
+                            &alias,
+                            &invitation,
+                            &acceptance,
+                            &out,
+                        )
+                        .await?,
+                    ),
+                    false,
+                ),
+            },
         },
         Command::Verify(args) => match args.command {
             VerifyCommand::Attestation { proof } => (
                 CommandOutput::Attestation(
                     "valid",
                     attestation::verify(&home, &config_path, &proof)?,
+                ),
+                false,
+            ),
+            VerifyCommand::ControllerSet { proof } => (
+                CommandOutput::Controller(
+                    "valid",
+                    organization::verify_controller_set(&home, &config_path, &proof)?,
                 ),
                 false,
             ),
@@ -346,6 +449,9 @@ impl CliError {
                 20
             }
             Self::Organization(OrganizationError::Keriox(_)) => 20,
+            Self::Organization(OrganizationError::Verification(_)) => 20,
+            Self::Organization(OrganizationError::Domain(crate::domain::DomainError::Said)) => 20,
+            Self::Organization(OrganizationError::Replay(_)) => 50,
             Self::Attestation(AttestationError::Domain(crate::domain::DomainError::Said)) => 20,
             Self::Identity(IdentityError::Store(_))
             | Self::Contact(
@@ -494,6 +600,55 @@ fn print_output(output: CommandOutput, json: bool, verbose: bool) {
                     println!("Controller-set SAID: {}", view.controller_set_said);
                     println!("KERI sequence: {}", view.latest_sequence);
                     println!("Event digest: {}", view.latest_event_digest);
+                }
+            }
+        }
+        CommandOutput::Controller(action, view) => {
+            if json {
+                #[derive(Serialize)]
+                struct Output<'a> {
+                    ok: bool,
+                    action: &'a str,
+                    controller_change: &'a ControllerOperationView,
+                }
+                println!(
+                    "{}",
+                    serde_json::to_string(&Output {
+                        ok: true,
+                        action,
+                        controller_change: &view,
+                    })
+                    .expect("controller-change JSON serialization cannot fail")
+                );
+            } else {
+                println!("Controller change: {action}");
+                println!("Organization: {}", view.organization);
+                println!("Invitation SAID: {}", view.invitation_said);
+                if let Some(acceptance) = view.acceptance_said {
+                    println!("Acceptance SAID: {acceptance}");
+                }
+                println!("Controllers: {}", view.controllers.join(", "));
+                println!(
+                    "Hearsay approval threshold: {} of {}",
+                    view.hearsay_approval_threshold,
+                    view.controllers.len()
+                );
+                println!("KERIOX group threshold: {}", view.keri_group_threshold);
+                println!(
+                    "Witness receipts: {} found, {} required",
+                    view.witness_receipts, view.required_receipts
+                );
+                if verbose {
+                    println!("Controller-set version: {}", view.controller_set_version);
+                    if let Some(said) = view.controller_set_said {
+                        println!("Controller-set SAID: {said}");
+                    }
+                    if let Some(sequence) = view.effective_group_sequence {
+                        println!("Effective group rotation sequence: {sequence}");
+                    }
+                    println!(
+                        "Policy note: generic KERI threshold 1 does not enforce Hearsay 2-of-2 approvals"
+                    );
                 }
             }
         }
