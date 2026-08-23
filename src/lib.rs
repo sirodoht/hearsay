@@ -7,4 +7,5 @@ pub mod domain;
 pub mod identity;
 pub mod keriox;
 pub mod network;
+pub mod organization;
 pub mod store;

@@ -61,6 +61,18 @@ pub struct AnchorResult {
     pub anchor_receipts: usize,
 }
 
+#[derive(Clone, Debug)]
+pub struct GroupResult {
+    pub organization: IdentifierPrefix,
+    pub inception_sequence: u64,
+    pub inception_event_digest: said::SelfAddressingIdentifier,
+    pub controller_set_anchor_sequence: u64,
+    pub controller_set_anchor_digest: String,
+    pub witness_receipts: usize,
+    pub kel: Vec<u8>,
+    pub keri_threshold: u64,
+}
+
 pub fn generate_seed() -> SeedPrefix {
     let mut bytes = [0_u8; 32];
     OsRng.fill_bytes(&mut bytes);
@@ -182,10 +194,161 @@ pub async fn anchor_record(
     })
 }
 
+pub async fn incept_single_controller_group<T, F>(
+    network: &NetworkConfig,
+    store_path: &Path,
+    controller_aid: IdentifierPrefix,
+    current_seed: &SeedPrefix,
+    make_controller_set: F,
+) -> Result<(GroupResult, T), SmokeError>
+where
+    F: FnOnce(
+        &IdentifierPrefix,
+        u64,
+        &said::SelfAddressingIdentifier,
+    ) -> Result<(said::SelfAddressingIdentifier, T), SmokeError>,
+{
+    network.validate()?;
+    let (controller, mut participant) = load_identifier(store_path, controller_aid)?;
+    let signer = Signer::new_with_seed(current_seed).map_err(keriox_error)?;
+    let participant_key = BasicPrefix::Ed25519(signer.public_key());
+    if participant.current_public_keys().map_err(keriox_error)? != [participant_key] {
+        return Err(SmokeError::PreRotationMismatch);
+    }
+    let mut witnesses = network
+        .witnesses
+        .iter()
+        .map(|endpoint| match &endpoint.aid {
+            IdentifierPrefix::Basic(aid) => Ok(aid.clone()),
+            _ => Err(SmokeError::WitnessSetMismatch),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    // A one-participant group otherwise has the same keys, thresholds, and
+    // witnesses as its founder and would serialize to the founder's exact
+    // inception event. Reverse the equivalent witness ordering to give the
+    // group inception its own self-addressing prefix while preserving the
+    // configured witness set and receipt policy.
+    witnesses.reverse();
+    let (inception, exchanges) = participant
+        .incept_group(
+            Vec::new(),
+            1,
+            Some(1),
+            Some(witnesses),
+            Some(network.witness_threshold),
+            None,
+        )
+        .map_err(keriox_error)?;
+    if !exchanges.is_empty() {
+        return Err(SmokeError::Keriox(
+            "single-controller group unexpectedly created multisig exchanges".to_owned(),
+        ));
+    }
+    let signature =
+        SelfSigningPrefix::Ed25519Sha512(signer.sign(inception.as_bytes()).map_err(keriox_error)?);
+    let group_id = participant
+        .finalize_group_incept(inception.as_bytes(), signature, Vec::new())
+        .await
+        .map_err(keriox_error)?;
+    participant.notify_witnesses().await.map_err(keriox_error)?;
+    collect_receipts_for(
+        &mut participant,
+        &group_id,
+        &signer,
+        network,
+        network.witness_threshold as usize,
+    )
+    .await?;
+    let inception_state = participant.find_state(&group_id).map_err(keriox_error)?;
+    let (controller_set_said, value) = make_controller_set(
+        &group_id,
+        inception_state.sn,
+        &inception_state.last_event_digest.said,
+    )?;
+
+    let seal = Seal::Digest(DigestSeal::new(controller_set_said.clone()));
+    let anchor = participant
+        .known_events
+        .anchor_with_seal(&group_id, &[seal])
+        .map_err(keriox_error)?;
+    let anchor_bytes = anchor.encode().map_err(keriox_error)?;
+    let signature =
+        SelfSigningPrefix::Ed25519Sha512(signer.sign(&anchor_bytes).map_err(keriox_error)?);
+    participant
+        .finalize_group_event(&anchor_bytes, signature, Vec::new())
+        .await
+        .map_err(keriox_error)?;
+    participant.notify_witnesses().await.map_err(keriox_error)?;
+    collect_receipts_for(
+        &mut participant,
+        &group_id,
+        &signer,
+        network,
+        network.witness_threshold as usize,
+    )
+    .await?;
+
+    let group_identifier = Identifier::new(
+        group_id.clone(),
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    let (anchor_sequence, anchor_digest, anchor_receipts) =
+        find_anchor(&group_identifier, &controller_set_said)?;
+    if anchor_receipts < network.witness_threshold as usize {
+        return Err(SmokeError::InsufficientReceipts {
+            found: anchor_receipts,
+            required: network.witness_threshold as usize,
+        });
+    }
+    let state = group_identifier
+        .find_state(&group_id)
+        .map_err(keriox_error)?;
+    let keri_threshold = match state.current.threshold {
+        SignatureThreshold::Simple(value) => value,
+        SignatureThreshold::Weighted(_) => {
+            return Err(SmokeError::Keriox(
+                "weighted group thresholds are outside the MVP".to_owned(),
+            ));
+        }
+    };
+    let kel = export_kel_for(&participant, &group_id)?;
+    Ok((
+        GroupResult {
+            organization: group_id,
+            inception_sequence: inception_state.sn,
+            inception_event_digest: inception_state.last_event_digest.said,
+            controller_set_anchor_sequence: anchor_sequence,
+            controller_set_anchor_digest: anchor_digest,
+            witness_receipts: anchor_receipts,
+            kel,
+            keri_threshold,
+        },
+        value,
+    ))
+}
+
 fn export_identifier_kel(identifier: &Identifier) -> Result<Vec<u8>, SmokeError> {
     let kel = identifier
         .get_own_kel()
         .ok_or_else(|| SmokeError::MissingKel(identifier.id().to_str()))?;
+    kel.into_iter().try_fold(
+        Vec::new(),
+        |mut bytes, notice| -> Result<Vec<u8>, SmokeError> {
+            bytes.extend(Message::Notice(notice).to_cesr().map_err(keriox_error)?);
+            Ok(bytes)
+        },
+    )
+}
+
+fn export_kel_for(
+    identifier: &Identifier,
+    about: &IdentifierPrefix,
+) -> Result<Vec<u8>, SmokeError> {
+    let kel = identifier
+        .get_kel(about)
+        .ok_or_else(|| SmokeError::MissingKel(about.to_str()))?;
     kel.into_iter().try_fold(
         Vec::new(),
         |mut bytes, notice| -> Result<Vec<u8>, SmokeError> {
@@ -398,6 +561,17 @@ async fn collect_receipts(
     network: &NetworkConfig,
     required_receipts: usize,
 ) -> Result<(), SmokeError> {
+    let about = identifier.id().clone();
+    collect_receipts_for(identifier, &about, signer, network, required_receipts).await
+}
+
+async fn collect_receipts_for(
+    identifier: &mut Identifier,
+    about: &IdentifierPrefix,
+    signer: &Signer,
+    network: &NetworkConfig,
+    required_receipts: usize,
+) -> Result<(), SmokeError> {
     let witness_ids: Vec<BasicPrefix> = network
         .witnesses
         .iter()
@@ -411,7 +585,7 @@ async fn collect_receipts(
     // allows slower local witnesses to return and cross-broadcast receipts.
     for _ in 0..5 {
         for query in identifier
-            .query_mailbox(identifier.id(), &witness_ids)
+            .query_mailbox(about, &witness_ids)
             .map_err(keriox_error)?
         {
             let query_signature = SelfSigningPrefix::Ed25519Sha512(
@@ -425,13 +599,13 @@ async fn collect_receipts(
                 .map_err(keriox_error)?;
         }
 
-        if receipt_count(identifier)? >= required_receipts {
+        if receipt_count_for(identifier, about)? >= required_receipts {
             return Ok(());
         }
     }
 
     Err(SmokeError::InsufficientReceipts {
-        found: receipt_count(identifier)?,
+        found: receipt_count_for(identifier, about)?,
         required: required_receipts,
     })
 }
@@ -506,9 +680,16 @@ pub(crate) fn describe_identifier(
 }
 
 fn receipt_count(identifier: &Identifier) -> Result<usize, SmokeError> {
+    receipt_count_for(identifier, identifier.id())
+}
+
+fn receipt_count_for(
+    identifier: &Identifier,
+    about: &IdentifierPrefix,
+) -> Result<usize, SmokeError> {
     let kel = identifier
-        .get_own_kel()
-        .ok_or_else(|| SmokeError::MissingKel(identifier.id().to_str()))?;
+        .get_kel(about)
+        .ok_or_else(|| SmokeError::MissingKel(about.to_str()))?;
     Ok(kel
         .iter()
         .filter_map(|notice| match notice {

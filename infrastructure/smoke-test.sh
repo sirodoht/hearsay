@@ -13,5 +13,6 @@ HEARSAY_NETWORK_CONFIG="$project_dir/config/local-network.json" \
     --test infrastructure_smoke \
     --test identity_inception \
     --test individual_attestation \
+    --test organization_inception \
     --test rotation_challenge \
     -- --ignored --nocapture

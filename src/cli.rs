@@ -9,6 +9,7 @@ use crate::{
     challenge::{self, ChallengeError, ChallengeView},
     contact::{self, ContactError},
     identity::{self, IdentityError, IdentityView},
+    organization::{self, OrganizationError, OrganizationView},
     store::{Home, StoreError},
 };
 
@@ -46,6 +47,8 @@ enum Command {
     Challenge(ChallengeArgs),
     /// Issue an individual personally-known attestation.
     Attest(AttestArgs),
+    /// Create or inspect organization identities and governance.
+    Org(OrgArgs),
     /// Verify proof bundles from public evidence.
     Verify(VerifyArgs),
 }
@@ -89,6 +92,24 @@ enum ChallengeCommand {
 struct AttestArgs {
     #[command(subcommand)]
     command: AttestCommand,
+}
+
+#[derive(Debug, Args)]
+struct OrgArgs {
+    #[command(subcommand)]
+    command: OrgCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum OrgCommand {
+    /// Create a witnessed group AID with one founding controller.
+    Create {
+        alias: String,
+        #[arg(long)]
+        controller: String,
+    },
+    /// Show the current organization identity and controller policy.
+    Show { alias: String },
 }
 
 #[derive(Debug, Subcommand)]
@@ -155,6 +176,8 @@ pub enum CliError {
     Challenge(#[from] ChallengeError),
     #[error(transparent)]
     Attestation(#[from] AttestationError),
+    #[error(transparent)]
+    Organization(#[from] OrganizationError),
     #[error("State error: cannot determine a default home; pass --home or set HEARSAY_HOME")]
     MissingHome,
 }
@@ -170,6 +193,7 @@ enum CommandOutput {
     Identity(&'static str, IdentityView),
     Challenge(&'static str, ChallengeView),
     Attestation(&'static str, AttestationView),
+    Organization(&'static str, OrganizationView),
 }
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
@@ -252,6 +276,22 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 false,
             ),
         },
+        Command::Org(args) => match args.command {
+            OrgCommand::Create { alias, controller } => (
+                CommandOutput::Organization(
+                    "created",
+                    organization::create(&home, &config_path, &alias, &controller).await?,
+                ),
+                false,
+            ),
+            OrgCommand::Show { alias } => (
+                CommandOutput::Organization(
+                    "found",
+                    organization::show(&home, &config_path, &alias)?,
+                ),
+                false,
+            ),
+        },
         Command::Verify(args) => match args.command {
             VerifyCommand::Attestation { proof } => (
                 CommandOutput::Attestation(
@@ -281,6 +321,9 @@ impl CliError {
             Self::Attestation(AttestationError::Store(StoreError::InsecurePermissions {
                 ..
             })) => 60,
+            Self::Organization(OrganizationError::Store(StoreError::InsecurePermissions {
+                ..
+            })) => 60,
             Self::Identity(IdentityError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
@@ -293,12 +336,16 @@ impl CliError {
             Self::Attestation(AttestationError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
+            Self::Organization(OrganizationError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )) => 30,
             Self::Identity(IdentityError::Keriox(_)) => 20,
             Self::Contact(ContactError::Keriox(_)) => 20,
             Self::Challenge(ChallengeError::Keriox(_) | ChallengeError::Verification(_)) => 20,
             Self::Attestation(AttestationError::Keriox(_) | AttestationError::Verification(_)) => {
                 20
             }
+            Self::Organization(OrganizationError::Keriox(_)) => 20,
             Self::Attestation(AttestationError::Domain(crate::domain::DomainError::Said)) => 20,
             Self::Identity(IdentityError::Store(_))
             | Self::Contact(
@@ -321,6 +368,7 @@ impl CliError {
                 | AttestationError::Contact(_)
                 | AttestationError::Json(_),
             )
+            | Self::Organization(_)
             | Self::MissingHome => 10,
         }
     }
@@ -407,6 +455,46 @@ fn print_output(output: CommandOutput, json: bool, verbose: bool) {
                     view.witness_receipts, view.required_receipts
                 );
                 println!("Lifecycle: {}", view.lifecycle_status);
+            }
+        }
+        CommandOutput::Organization(action, view) => {
+            if json {
+                #[derive(Serialize)]
+                struct Output<'a> {
+                    ok: bool,
+                    action: &'a str,
+                    organization: &'a OrganizationView,
+                }
+                println!(
+                    "{}",
+                    serde_json::to_string(&Output {
+                        ok: true,
+                        action,
+                        organization: &view,
+                    })
+                    .expect("organization JSON serialization cannot fail")
+                );
+            } else {
+                println!("Organization: {action}");
+                println!("Alias: {}", view.alias);
+                println!("AID: {}", view.aid);
+                println!("Controllers: {}", view.controllers.join(", "));
+                println!(
+                    "Hearsay approval threshold: {} of {}",
+                    view.hearsay_approval_threshold,
+                    view.controllers.len()
+                );
+                println!("KERIOX group threshold: {}", view.keri_group_threshold);
+                println!(
+                    "Witness receipts: {} found, {} required",
+                    view.witness_receipts, view.required_receipts
+                );
+                if verbose {
+                    println!("Controller-set version: {}", view.controller_set_version);
+                    println!("Controller-set SAID: {}", view.controller_set_said);
+                    println!("KERI sequence: {}", view.latest_sequence);
+                    println!("Event digest: {}", view.latest_event_digest);
+                }
             }
         }
     }

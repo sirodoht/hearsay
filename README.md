@@ -113,6 +113,26 @@ the record SAID. It contains no private key material. Without a supplied
 revocation proof, verification reports that revocation status is not
 established; it does not claim the record is currently unrevoked.
 
+## Organization identity
+
+Theo can create the Embassy as a separate, stable, witnessed KERI group AID:
+
+```bash
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  org create embassy --controller theo
+
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  --verbose org show embassy
+```
+
+Creation also publishes and anchors a canonical `ControllerSetV1` version 1
+record naming Theo as the sole controller. The organization AID is distinct
+from Theo's individual AID. Both its inception and controller-set anchor are
+witnessed; a fresh verifier can reconstruct the group KEL with `identity
+verify <organization-aid>`.
+
 Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are
 ignored by Git.
@@ -136,3 +156,9 @@ The three witnesses are local containers, not independent operators. Their
 receipt threshold improves protocol coverage but does not provide operational
 independence. Additional governance, lifecycle, privacy, and recovery
 limitations are documented as those features are implemented.
+
+The initial Embassy KERI group signing threshold is `1`, matching its initial
+Hearsay approval threshold of one controller. When another controller is
+added, Hearsay governance and the KERI event threshold remain separate policy
+layers: generic KERI verification alone does not prove that every Hearsay
+controller approved an organization action.

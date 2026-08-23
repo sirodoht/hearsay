@@ -17,6 +17,8 @@ pub enum StoreError {
     IdentityExists(String),
     #[error("State error: identity alias {0:?} does not exist")]
     IdentityMissing(String),
+    #[error("State error: organization alias {0:?} already exists")]
+    OrganizationExists(String),
     #[error("State error: cannot read {path}: {source}")]
     Read {
         path: String,
@@ -310,6 +312,60 @@ impl Home {
             &self.root.join("records").join(format!("{said}.json")),
             canonical_json,
         )
+    }
+
+    pub fn save_organization(
+        &self,
+        alias: &str,
+        metadata_json: &[u8],
+        kel: &[u8],
+    ) -> Result<(), StoreError> {
+        validate_alias(alias)?;
+        write_private(
+            &self
+                .root
+                .join("organizations")
+                .join(format!("{alias}.json")),
+            metadata_json,
+        )?;
+        write_private(
+            &self
+                .root
+                .join("organizations")
+                .join(format!("{alias}.cesr")),
+            kel,
+        )
+    }
+
+    pub fn ensure_organization_absent(&self, alias: &str) -> Result<(), StoreError> {
+        validate_alias(alias)?;
+        if self
+            .root
+            .join("organizations")
+            .join(format!("{alias}.json"))
+            .exists()
+        {
+            return Err(StoreError::OrganizationExists(alias.to_owned()));
+        }
+        Ok(())
+    }
+
+    pub fn load_organization(&self, alias: &str) -> Result<Vec<u8>, StoreError> {
+        validate_alias(alias)?;
+        let path = self
+            .root
+            .join("organizations")
+            .join(format!("{alias}.json"));
+        fs::read(&path).map_err(|source| read_error(path, source))
+    }
+
+    pub fn load_organization_kel(&self, alias: &str) -> Result<Vec<u8>, StoreError> {
+        validate_alias(alias)?;
+        let path = self
+            .root
+            .join("organizations")
+            .join(format!("{alias}.cesr"));
+        fs::read(&path).map_err(|source| read_error(path, source))
     }
 
     pub fn mark_key_warning_shown(&self) -> Result<bool, StoreError> {
