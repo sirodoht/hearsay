@@ -9,6 +9,7 @@ use said::{
 use serde::{Deserialize, Serialize};
 
 pub const KNOWS_SCHEMA: &str = "hearsay.knows/v1";
+pub const REVOCATION_SCHEMA: &str = "hearsay.revocation/v1";
 pub const CONTROLLER_SET_SCHEMA: &str = "hearsay.controller-set/v1";
 pub const CONTROLLER_INVITATION_SCHEMA: &str = "hearsay.controller-invitation/v1";
 pub const CONTROLLER_ACCEPTANCE_SCHEMA: &str = "hearsay.controller-acceptance/v1";
@@ -41,6 +42,17 @@ pub struct KnowsV1 {
     pub said: Option<SelfAddressingIdentifier>,
     pub issuer: IdentifierPrefix,
     pub subject: IdentifierPrefix,
+    pub nonce: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, SAD)]
+#[serde(deny_unknown_fields)]
+pub struct RevocationV1 {
+    pub schema: String,
+    #[said]
+    pub said: Option<SelfAddressingIdentifier>,
+    pub issuer: IdentifierPrefix,
+    pub target: SelfAddressingIdentifier,
     pub nonce: String,
 }
 
@@ -193,6 +205,44 @@ impl KnowsV1 {
             return Err(DomainError::Said);
         }
         Ok(())
+    }
+
+    pub fn canonical_json(&self) -> Result<Vec<u8>, DomainError> {
+        self.validate()?;
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    pub fn said(&self) -> &SelfAddressingIdentifier {
+        self.said.as_ref().expect("validated records have a SAID")
+    }
+}
+
+impl RevocationV1 {
+    pub fn new(
+        issuer: IdentifierPrefix,
+        target: SelfAddressingIdentifier,
+    ) -> Result<Self, DomainError> {
+        let mut record = Self {
+            schema: REVOCATION_SCHEMA.to_owned(),
+            said: None,
+            issuer,
+            target,
+            nonce: random_nonce(),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate()?;
+        Ok(record)
+    }
+
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if self.schema != REVOCATION_SCHEMA {
+            return Err(DomainError::Schema(self.schema.clone()));
+        }
+        validate_nonce(&self.nonce)?;
+        validate_record_said(
+            self.said.as_ref(),
+            self.derivation_data(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON),
+        )
     }
 
     pub fn canonical_json(&self) -> Result<Vec<u8>, DomainError> {
@@ -616,6 +666,53 @@ mod tests {
             KnowsV1::new(theo.clone(), theo),
             Err(DomainError::SelfAttestation)
         ));
+    }
+
+    #[test]
+    fn revocation_is_strict_and_binds_issuer_and_target() {
+        let issuer = aid("EDe97LT2jAfzZVorE1rnEHvBc064wWnGelgCY2o5hGSb");
+        let target = "EL_zd3eUYyqLREPc6K7ds3NZ2k6VYi8UwPTZkFb_f5f0"
+            .parse()
+            .unwrap();
+        let mut record = RevocationV1 {
+            schema: REVOCATION_SCHEMA.to_owned(),
+            said: None,
+            issuer,
+            target,
+            nonce: URL_SAFE_NO_PAD.encode([0_u8; 32]),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate().unwrap();
+        assert_eq!(
+            record.said().to_string(),
+            "EFEbS6UtRUpqTUmZxHHN35pAb6SO2MU4d2JrqZAaSxaN"
+        );
+
+        let canonical = record.canonical_json().unwrap();
+        let mut decoded: RevocationV1 = serde_json::from_slice(&canonical).unwrap();
+        decoded.target = "EPDK2JV7T_7IpgL-bFV_qD52q3WmYoiCjCkU_LZ6RbJx"
+            .parse()
+            .unwrap();
+        assert!(matches!(decoded.validate(), Err(DomainError::Said)));
+
+        let mut value: serde_json::Value = serde_json::from_slice(&canonical).unwrap();
+        value["extra"] = true.into();
+        assert!(serde_json::from_value::<RevocationV1>(value).is_err());
+    }
+
+    #[test]
+    fn checked_in_revocation_vector_is_canonical() {
+        let bytes = include_bytes!("../test-vectors/records/revocation-v1.json");
+        let record: RevocationV1 = serde_json::from_slice(bytes).unwrap();
+        record.validate().unwrap();
+        assert_eq!(
+            record.said().to_string(),
+            "EFEbS6UtRUpqTUmZxHHN35pAb6SO2MU4d2JrqZAaSxaN"
+        );
+        assert_eq!(
+            record.canonical_json().unwrap(),
+            bytes.strip_suffix(b"\n").unwrap()
+        );
     }
 
     #[test]

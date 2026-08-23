@@ -69,7 +69,7 @@ pub struct ManifestFile {
     pub sha256: String,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Bundle {
     pub manifest: Manifest,
     files: BTreeMap<String, Vec<u8>>,

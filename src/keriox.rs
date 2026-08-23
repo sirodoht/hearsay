@@ -703,17 +703,7 @@ pub fn prepare_group_anchor(
 ) -> Result<CandidateGroupEvent, SmokeError> {
     network.validate()?;
     let (controller, participant) = load_identifier(store_path, participant_aid)?;
-    if controller.find_state(&group_id).is_err() {
-        import_and_verify_kel_into(network, &controller, group_id.clone(), group_kel)?;
-    } else {
-        let group = Identifier::new(
-            group_id.clone(),
-            None,
-            controller.known_events.clone(),
-            controller.communication.clone(),
-        );
-        describe_identifier(&group, network)?;
-    }
+    merge_and_verify_kel_into(network, &controller, group_id.clone(), group_kel)?;
     let candidate = controller
         .known_events
         .anchor_with_seal(
@@ -781,14 +771,12 @@ pub async fn finalize_group_candidate(
     let participant_aid = finalization.participant_aid;
     let group_id = finalization.group_id;
     let (controller, mut participant) = load_identifier(store_path, participant_aid.clone())?;
-    if controller.find_state(&group_id).is_err() {
-        import_and_verify_kel_into(
-            network,
-            &controller,
-            group_id.clone(),
-            finalization.group_kel,
-        )?;
-    }
+    merge_and_verify_kel_into(
+        network,
+        &controller,
+        group_id.clone(),
+        finalization.group_kel,
+    )?;
     let (digest, sequence) = verify_group_candidate_from(
         &controller,
         &group_id,
@@ -1004,6 +992,64 @@ pub fn import_and_verify_kel_into(
             return Err(SmokeError::Keriox(
                 "contact KEL contains a non-notice message".to_owned(),
             ));
+        }
+        controller
+            .known_events
+            .process(&message)
+            .map_err(keriox_error)?;
+    }
+    let identifier = Identifier::new(
+        aid,
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    describe_identifier(&identifier, network)
+}
+
+pub fn merge_and_verify_kel_into(
+    network: &NetworkConfig,
+    controller: &Controller,
+    aid: IdentifierPrefix,
+    kel: &[u8],
+) -> Result<SmokeResult, SmokeError> {
+    network.validate()?;
+    let messages = parse_event_stream(kel).map_err(keriox_error)?;
+    if messages.is_empty() {
+        return Err(SmokeError::MissingKel(aid.to_str()));
+    }
+    for message in messages {
+        let Message::Notice(notice) = &message else {
+            return Err(SmokeError::Keriox(
+                "contact KEL contains a non-notice message".to_owned(),
+            ));
+        };
+        if let Notice::Event(incoming) = notice {
+            let event = &incoming.event_message;
+            if event.data.get_prefix() != aid {
+                return Err(SmokeError::Keriox(
+                    "KEL contains an event for a different identifier".to_owned(),
+                ));
+            }
+            if let Some(existing) = controller
+                .known_events
+                .storage
+                .get_event_at_sn(&aid, event.data.get_sn())
+            {
+                let existing_digest = existing
+                    .signed_event_message
+                    .event_message
+                    .digest()
+                    .map_err(keriox_error)?;
+                let incoming_digest = event.digest().map_err(keriox_error)?;
+                if existing_digest != incoming_digest {
+                    return Err(SmokeError::Keriox(format!(
+                        "conflicting KEL event at sequence {}",
+                        event.data.get_sn()
+                    )));
+                }
+                continue;
+            }
         }
         controller
             .known_events

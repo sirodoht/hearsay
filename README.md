@@ -211,6 +211,59 @@ proposal and candidate digest, the version-2 controller history, and at least
 two witness receipts. A KERI-valid event with one approval removed from its
 proof is not a valid Hearsay organization action.
 
+## Revocation proofs
+
+An individual issuer can revoke only its own attestation. Verification takes
+the original proof separately so it can first establish that the historical
+claim was valid, then bind the revocation to that exact record SAID:
+
+```bash
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  attest revoke theo-knows-george.hsy --issuer theo \
+  --out theo-revokes-attestation.hsy
+
+./target/debug/hearsay --home .demo/verifier \
+  --config config/local-network.json \
+  verify revocation theo-knows-george.hsy theo-revokes-attestation.hsy
+```
+
+Organization revocation uses the same exact-candidate and approval protocol as
+organization issuance:
+
+```bash
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  org attest revoke-propose embassy embassy-knows-george.hsy \
+  --proposer theo --out embassy-revocation.proposal.hsy
+
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  proposal approve embassy-revocation.proposal.hsy --controller theo \
+  --out theo-revocation.approval.hsy
+
+./target/debug/hearsay --home .demo/zarinah \
+  --config config/local-network.json \
+  proposal approve embassy-revocation.proposal.hsy --controller zarinah \
+  --out zarinah-revocation.approval.hsy
+
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  proposal finalize embassy-revocation.proposal.hsy \
+  theo-revocation.approval.hsy zarinah-revocation.approval.hsy \
+  --finalizer theo --out embassy-revokes-attestation.hsy
+
+./target/debug/hearsay --home .demo/verifier \
+  --config config/local-network.json \
+  verify revocation embassy-knows-george.hsy \
+  embassy-revokes-attestation.hsy
+```
+
+Revocation never erases or invalidates history. The verifier reports the
+original attestation as cryptographically valid and its supplied lifecycle
+status as revoked. Organization revocations require the same 2-of-2 Hearsay
+approval policy even though the underlying KERI group threshold is `1`.
+
 Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are
 ignored by Git.

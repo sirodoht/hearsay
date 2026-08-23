@@ -6,6 +6,7 @@ pub mod contact;
 pub mod domain;
 pub mod identity;
 pub mod keriox;
+pub mod lifecycle;
 pub mod network;
 pub mod organization;
 pub mod proposal;

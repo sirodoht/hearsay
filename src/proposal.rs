@@ -8,7 +8,8 @@ use crate::{
     bundle::{Bundle, BundleBuilder, BundleError},
     domain::{
         ControllerApprovalV1, ControllerSetV1, DomainError, KnowsV1, OrganizationAction,
-        OrganizationActionKind, OrganizationActionProposalV1, ORGANIZATION_ACTION_PROPOSAL_SCHEMA,
+        OrganizationActionKind, OrganizationActionProposalV1, RevocationV1,
+        ORGANIZATION_ACTION_PROPOSAL_SCHEMA,
     },
     keriox::{self, SmokeError},
     network::NetworkConfig,
@@ -54,13 +55,66 @@ pub struct ProposalView {
     pub required_receipts: usize,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct RevocationView {
+    pub historical_attestation_valid: bool,
+    pub lifecycle_status: &'static str,
+    pub target_said: String,
+    pub revocation_said: String,
+    pub issuer: String,
+    pub anchor_sequence: u64,
+    pub anchor_event_digest: String,
+    pub witness_receipts: usize,
+    pub required_receipts: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hearsay_approvals_valid: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hearsay_approvals_required: Option<usize>,
+}
+
+pub enum FinalizationView {
+    Attestation(AttestationView),
+    Revocation(RevocationView),
+}
+
 struct ProposalEvidence {
     bundle: Bundle,
     proposal: OrganizationActionProposalV1,
-    record: KnowsV1,
+    record: ApplicationRecord,
     candidate: Vec<u8>,
     metadata: OrganizationMetadata,
     prior_organization_kel: Vec<u8>,
+}
+
+enum ApplicationRecord {
+    Issue(KnowsV1),
+    Revoke {
+        revocation: RevocationV1,
+        target: Box<KnowsV1>,
+    },
+}
+
+impl ApplicationRecord {
+    fn said(&self) -> &said::SelfAddressingIdentifier {
+        match self {
+            Self::Issue(record) => record.said(),
+            Self::Revoke { revocation, .. } => revocation.said(),
+        }
+    }
+
+    fn issuer(&self) -> &IdentifierPrefix {
+        match self {
+            Self::Issue(record) => &record.issuer,
+            Self::Revoke { revocation, .. } => &revocation.issuer,
+        }
+    }
+
+    fn subject(&self) -> &IdentifierPrefix {
+        match self {
+            Self::Issue(record) => &record.subject,
+            Self::Revoke { target, .. } => &target.subject,
+        }
+    }
 }
 
 struct ApprovalEvidence {
@@ -177,6 +231,112 @@ pub fn propose_knows(
     ))
 }
 
+pub fn propose_revocation(
+    home: &Home,
+    config_path: &Path,
+    organization_alias: &str,
+    target_proof: &Path,
+    proposer_alias: &str,
+    output: &Path,
+) -> Result<ProposalView, ProposalError> {
+    let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
+    let target_view = verify_attestation(home, config_path, target_proof)?;
+    let target_bundle = Bundle::read(target_proof, "organization-attestation-proof")?;
+    let target_said = target_bundle.manifest.root_record.clone();
+    let target: KnowsV1 =
+        serde_json::from_slice(target_bundle.file(&format!("records/{target_said}.json"))?)?;
+    target.validate()?;
+    if target.said().to_string() != target_said || !target_view.valid {
+        return Err(ProposalError::Verification(
+            "revocation target is not a valid organization attestation".to_owned(),
+        ));
+    }
+    organization::show(home, config_path, organization_alias)?;
+    let metadata: OrganizationMetadata =
+        serde_json::from_slice(&home.load_organization(organization_alias)?)?;
+    if metadata.aid != target.issuer {
+        return Err(ProposalError::Verification(
+            "organization cannot revoke another issuer's attestation".to_owned(),
+        ));
+    }
+    let proposer = home.load_identity(proposer_alias)?;
+    if !metadata
+        .controller_set
+        .controllers
+        .contains(&proposer.metadata.aid)
+    {
+        return Err(ProposalError::Verification(
+            "revocation proposer is not a current organization controller".to_owned(),
+        ));
+    }
+    let revocation = RevocationV1::new(metadata.aid.clone(), target.said().clone())?;
+    let organization_kel = home.load_organization_kel(organization_alias)?;
+    let candidate = keriox::prepare_group_anchor(
+        &network,
+        &proposer.db_path,
+        proposer.metadata.aid.clone(),
+        metadata.aid.clone(),
+        &organization_kel,
+        revocation.said(),
+    )?;
+    let proposal = OrganizationActionProposalV1::new(
+        metadata.aid.clone(),
+        metadata.controller_set.said().clone(),
+        OrganizationAction {
+            kind: OrganizationActionKind::RevokePersonallyKnown,
+            record: revocation.said().clone(),
+        },
+        candidate.digest.clone(),
+        proposer.metadata.aid.clone(),
+    )?;
+    let proposal_bytes = proposal.canonical_json()?;
+    let envelope = organization::sign_envelope(
+        &proposer,
+        &proposal_bytes,
+        candidate.participant_establishment,
+    )?;
+    let proposal_said = proposal.said().to_string();
+    let revocation_said = revocation.said().to_string();
+    let candidate_digest = candidate.digest.to_string();
+    let mut builder = BundleBuilder::new("organization-action-proposal", &proposal_said);
+    for (path, bytes) in target_bundle.files() {
+        builder = builder.add(path, bytes.to_vec())?;
+    }
+    builder = builder
+        .add(
+            format!("records/{revocation_said}.json"),
+            revocation.canonical_json()?,
+        )?
+        .add(
+            format!("records/{proposal_said}.json"),
+            proposal_bytes.clone(),
+        )?
+        .add(
+            format!("envelopes/{proposal_said}.cesr"),
+            serde_json::to_vec(&envelope)?,
+        )?
+        .add(
+            format!("keri/candidates/{candidate_digest}.cesr"),
+            candidate.bytes,
+        )?
+        .add(
+            format!("keri/candidates/{candidate_digest}.prior.cesr"),
+            candidate.organization_kel,
+        )?;
+    builder.write(output)?;
+    home.save_record(&revocation_said, &revocation.canonical_json()?)?;
+    home.save_record(&proposal_said, &proposal_bytes)?;
+    home.save_envelope(&proposal_said, &serde_json::to_vec(&envelope)?)?;
+    Ok(proposal_view(
+        &proposal,
+        0,
+        metadata.controller_set.approval_threshold as usize,
+        false,
+        0,
+        network.witness_threshold as usize,
+    ))
+}
+
 pub fn approve(
     home: &Home,
     config_path: &Path,
@@ -241,7 +401,7 @@ pub async fn finalize(
     approval_paths: &[std::path::PathBuf],
     finalizer_alias: &str,
     output: &Path,
-) -> Result<AttestationView, ProposalError> {
+) -> Result<FinalizationView, ProposalError> {
     let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
     let proposal_bundle = Bundle::read(proposal_path, "organization-action-proposal")?;
     let proposal_root = proposal_bundle.manifest.root_record.clone();
@@ -320,10 +480,11 @@ pub async fn finalize(
     )?;
 
     let organization_aid = updated.aid.to_str();
-    let mut builder = BundleBuilder::new(
-        "organization-attestation-proof",
-        evidence.record.said().to_string(),
-    );
+    let proof_kind = match &evidence.record {
+        ApplicationRecord::Issue(_) => "organization-attestation-proof",
+        ApplicationRecord::Revoke { .. } => "revocation-proof",
+    };
+    let mut builder = BundleBuilder::new(proof_kind, evidence.record.said().to_string());
     for (path, bytes) in evidence.bundle.files() {
         if path == format!("organizations/{organization_aid}.json")
             || path == format!("keri/events/{organization_aid}.cesr")
@@ -351,7 +512,16 @@ pub async fn finalize(
             )?;
     }
     builder.write(output)?;
-    verify_attestation(home, config_path, output)
+    match &evidence.record {
+        ApplicationRecord::Issue(_) => Ok(FinalizationView::Attestation(verify_attestation(
+            home,
+            config_path,
+            output,
+        )?)),
+        ApplicationRecord::Revoke { target, .. } => Ok(FinalizationView::Revocation(
+            verify_organization_revocation(home, config_path, output, target.said())?,
+        )),
+    }
 }
 
 pub fn verify_attestation(
@@ -361,15 +531,34 @@ pub fn verify_attestation(
 ) -> Result<AttestationView, ProposalError> {
     let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
     let bundle = Bundle::read(proof_path, "organization-attestation-proof")?;
-    let proposal_said = find_one_record(&bundle, ORGANIZATION_ACTION_PROPOSAL_SCHEMA)?;
-    let evidence = verify_proposal_bundle(home, &network, bundle, &proposal_said)?;
-    let approval_saids = find_records(&evidence.bundle, "hearsay.controller-approval/v1")?;
+    let target_said = bundle.manifest.root_record.clone();
+    verify_attestation_bundle(home, &network, bundle, &target_said)
+}
+
+pub(crate) fn verify_attestation_bundle(
+    home: &Home,
+    network: &NetworkConfig,
+    bundle: Bundle,
+    target_said: &str,
+) -> Result<AttestationView, ProposalError> {
+    let proposal_said = find_action_proposal(
+        &bundle,
+        OrganizationActionKind::IssuePersonallyKnown,
+        target_said,
+    )?;
+    let evidence = verify_proposal_bundle(home, network, bundle, &proposal_said)?;
+    let ApplicationRecord::Issue(issued_record) = &evidence.record else {
+        return Err(ProposalError::Verification(
+            "attestation proof contains a revocation proposal".to_owned(),
+        ));
+    };
+    let approval_saids = approvals_for_proposal(&evidence.bundle, evidence.proposal.said())?;
     let required = evidence.metadata.controller_set.approval_threshold as usize;
     let mut approvals = BTreeMap::new();
     for said in approval_saids {
         let approval = verify_approval_bundle(
             home,
-            &network,
+            network,
             &evidence.bundle,
             &evidence.proposal,
             &evidence.metadata.controller_set,
@@ -404,7 +593,7 @@ pub fn verify_attestation(
     })?;
     let controller = keriox::verification_controller(verification.path())?;
     keriox::import_and_verify_kel_into(
-        &network,
+        network,
         &controller,
         evidence.proposal.organization.clone(),
         organization_kel,
@@ -412,7 +601,7 @@ pub fn verify_attestation(
     let (sequence, digest, receipts) = keriox::find_anchor_from(
         &controller,
         evidence.proposal.organization.clone(),
-        evidence.record.said(),
+        issued_record.said(),
     )?;
     if digest != evidence.proposal.candidate_event_digest.to_string()
         || receipts < network.witness_threshold as usize
@@ -426,8 +615,8 @@ pub fn verify_attestation(
         valid: true,
         relationship: "knows",
         issuer: organization_aid,
-        subject: evidence.record.subject.to_str(),
-        record_said: evidence.record.said().to_string(),
+        subject: issued_record.subject.to_str(),
+        record_said: issued_record.said().to_string(),
         anchor_sequence: sequence,
         anchor_event_digest: digest,
         witness_receipts: receipts,
@@ -436,6 +625,124 @@ pub fn verify_attestation(
         hearsay_approvals_valid: Some(approvals.len()),
         hearsay_approvals_required: Some(required),
         keri_group_threshold: Some(evidence.metadata.keri_group_threshold),
+    })
+}
+
+pub fn verify_organization_revocation(
+    home: &Home,
+    config_path: &Path,
+    proof_path: &Path,
+    expected_target: &said::SelfAddressingIdentifier,
+) -> Result<RevocationView, ProposalError> {
+    let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
+    let bundle = Bundle::read(proof_path, "revocation-proof")?;
+    let root = bundle.manifest.root_record.clone();
+    let revocation: RevocationV1 =
+        serde_json::from_slice(bundle.file(&format!("records/{root}.json"))?)?;
+    revocation.validate()?;
+    if revocation.said().to_string() != root || revocation.target != *expected_target {
+        return Err(ProposalError::Verification(
+            "revocation proof root or target does not match".to_owned(),
+        ));
+    }
+    let historical = verify_attestation_bundle(
+        home,
+        &network,
+        bundle.clone(),
+        &revocation.target.to_string(),
+    )?;
+    if historical.issuer != revocation.issuer.to_str() {
+        return Err(ProposalError::Verification(
+            "revocation issuer differs from the historical attestation issuer".to_owned(),
+        ));
+    }
+    let proposal_said = find_action_proposal(
+        &bundle,
+        OrganizationActionKind::RevokePersonallyKnown,
+        &root,
+    )?;
+    let evidence = verify_proposal_bundle(home, &network, bundle, &proposal_said)?;
+    let ApplicationRecord::Revoke {
+        revocation: verified_revocation,
+        ..
+    } = &evidence.record
+    else {
+        return Err(ProposalError::Verification(
+            "revocation proof contains an issuance proposal".to_owned(),
+        ));
+    };
+    if verified_revocation.said() != revocation.said() {
+        return Err(ProposalError::Verification(
+            "proposal revocation differs from the proof root".to_owned(),
+        ));
+    }
+    let required = evidence.metadata.controller_set.approval_threshold as usize;
+    let approval_saids = approvals_for_proposal(&evidence.bundle, evidence.proposal.said())?;
+    let mut approvals = BTreeMap::new();
+    for said in approval_saids {
+        let approval = verify_approval_bundle(
+            home,
+            &network,
+            &evidence.bundle,
+            &evidence.proposal,
+            &evidence.metadata.controller_set,
+            &said,
+        )?;
+        let controller = approval.record.controller.to_str();
+        if approvals.insert(controller, approval).is_some() {
+            return Err(ProposalError::Verification(
+                "revocation proof contains duplicate controller approvals".to_owned(),
+            ));
+        }
+    }
+    if approvals.len() != required
+        || !evidence
+            .metadata
+            .controller_set
+            .controllers
+            .iter()
+            .all(|controller| approvals.contains_key(&controller.to_str()))
+    {
+        return Err(ProposalError::Pending {
+            found: approvals.len(),
+            required,
+        });
+    }
+    let organization_kel = evidence
+        .bundle
+        .file(&format!("keri/events/{}.cesr", revocation.issuer.to_str()))?;
+    let verification = tempfile::tempdir_in(home.root()).map_err(|error| {
+        StoreError::Other(format!("cannot create verification directory: {error}"))
+    })?;
+    let controller = keriox::verification_controller(verification.path())?;
+    keriox::import_and_verify_kel_into(
+        &network,
+        &controller,
+        revocation.issuer.clone(),
+        organization_kel,
+    )?;
+    let (sequence, digest, receipts) =
+        keriox::find_anchor_from(&controller, revocation.issuer.clone(), revocation.said())?;
+    if digest != evidence.proposal.candidate_event_digest.to_string()
+        || receipts < network.witness_threshold as usize
+    {
+        return Err(ProposalError::Verification(
+            "executed revocation event does not match the approved candidate with sufficient receipts"
+                .to_owned(),
+        ));
+    }
+    Ok(RevocationView {
+        historical_attestation_valid: true,
+        lifecycle_status: "revoked",
+        target_said: revocation.target.to_string(),
+        revocation_said: revocation.said().to_string(),
+        issuer: revocation.issuer.to_str(),
+        anchor_sequence: sequence,
+        anchor_event_digest: digest,
+        witness_receipts: receipts,
+        required_receipts: network.witness_threshold as usize,
+        hearsay_approvals_valid: Some(approvals.len()),
+        hearsay_approvals_required: Some(required),
     })
 }
 
@@ -454,16 +761,40 @@ fn verify_proposal_bundle(
         ));
     }
     let record_said = proposal.action.record.to_string();
-    let record: KnowsV1 =
-        serde_json::from_slice(bundle.file(&format!("records/{record_said}.json"))?)?;
-    record.validate()?;
-    if proposal.action.kind != OrganizationActionKind::IssuePersonallyKnown
-        || record.said() != &proposal.action.record
-        || record.issuer != proposal.organization
-    {
+    let record = match proposal.action.kind {
+        OrganizationActionKind::IssuePersonallyKnown => {
+            let record: KnowsV1 =
+                serde_json::from_slice(bundle.file(&format!("records/{record_said}.json"))?)?;
+            record.validate()?;
+            ApplicationRecord::Issue(record)
+        }
+        OrganizationActionKind::RevokePersonallyKnown => {
+            let revocation: RevocationV1 =
+                serde_json::from_slice(bundle.file(&format!("records/{record_said}.json"))?)?;
+            revocation.validate()?;
+            let target_said = revocation.target.to_string();
+            let target: KnowsV1 =
+                serde_json::from_slice(bundle.file(&format!("records/{target_said}.json"))?)?;
+            target.validate()?;
+            if target.said() != &revocation.target || target.issuer != revocation.issuer {
+                return Err(ProposalError::Verification(
+                    "revocation issuer and target attestation do not match".to_owned(),
+                ));
+            }
+            ApplicationRecord::Revoke {
+                revocation,
+                target: Box::new(target),
+            }
+        }
+    };
+    if record.said() != &proposal.action.record || record.issuer() != &proposal.organization {
         return Err(ProposalError::Verification(
-            "proposal action does not bind the exact organization-issued knows record".to_owned(),
+            "proposal action does not bind the exact organization-issued application record"
+                .to_owned(),
         ));
+    }
+    if let ApplicationRecord::Revoke { target, .. } = &record {
+        verify_attestation_bundle(home, network, bundle.clone(), &target.said().to_string())?;
     }
     let envelope: GovernanceEnvelope =
         serde_json::from_slice(bundle.file(&format!("envelopes/{proposal_said}.cesr"))?)?;
@@ -490,7 +821,7 @@ fn verify_proposal_bundle(
         .file(&format!("keri/candidates/{candidate_digest}.prior.cesr"))?
         .to_vec();
     let proposer_kel = bundle.file(&format!("keri/events/{}.cesr", proposal.proposer.to_str()))?;
-    let subject_kel = bundle.file(&format!("keri/events/{}.cesr", record.subject.to_str()))?;
+    let subject_kel = bundle.file(&format!("keri/events/{}.cesr", record.subject().to_str()))?;
     let verification = tempfile::tempdir_in(home.root()).map_err(|error| {
         StoreError::Other(format!("cannot create verification directory: {error}"))
     })?;
@@ -507,7 +838,12 @@ fn verify_proposal_bundle(
         proposal.proposer.clone(),
         proposer_kel,
     )?;
-    keriox::import_and_verify_kel_into(network, &controller, record.subject.clone(), subject_kel)?;
+    keriox::import_and_verify_kel_into(
+        network,
+        &controller,
+        record.subject().clone(),
+        subject_kel,
+    )?;
     organization::verify_envelope(
         &controller,
         &envelope,
@@ -643,14 +979,40 @@ fn add_controller_evidence(
     Ok(builder)
 }
 
-fn find_one_record(bundle: &Bundle, schema: &str) -> Result<String, ProposalError> {
-    let found = find_records(bundle, schema)?;
+fn find_action_proposal(
+    bundle: &Bundle,
+    kind: OrganizationActionKind,
+    record_said: &str,
+) -> Result<String, ProposalError> {
+    let found = find_records(bundle, ORGANIZATION_ACTION_PROPOSAL_SCHEMA)?
+        .into_iter()
+        .filter_map(|said| {
+            let bytes = bundle.file(&format!("records/{said}.json")).ok()?;
+            let proposal: OrganizationActionProposalV1 = serde_json::from_slice(bytes).ok()?;
+            (proposal.action.kind == kind && proposal.action.record.to_string() == record_said)
+                .then_some(said)
+        })
+        .collect::<Vec<_>>();
     if found.len() != 1 {
-        return Err(ProposalError::Verification(format!(
-            "bundle must contain exactly one {schema} record"
-        )));
+        return Err(ProposalError::Verification(
+            "bundle must contain exactly one matching organization action proposal".to_owned(),
+        ));
     }
     Ok(found[0].clone())
+}
+
+fn approvals_for_proposal(
+    bundle: &Bundle,
+    proposal_said: &said::SelfAddressingIdentifier,
+) -> Result<Vec<String>, ProposalError> {
+    Ok(find_records(bundle, "hearsay.controller-approval/v1")?
+        .into_iter()
+        .filter_map(|said| {
+            let bytes = bundle.file(&format!("records/{said}.json")).ok()?;
+            let approval: ControllerApprovalV1 = serde_json::from_slice(bytes).ok()?;
+            (approval.proposal == *proposal_said).then_some(said)
+        })
+        .collect())
 }
 
 fn find_records(bundle: &Bundle, schema: &str) -> Result<Vec<String>, ProposalError> {

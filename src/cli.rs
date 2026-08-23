@@ -9,8 +9,9 @@ use crate::{
     challenge::{self, ChallengeError, ChallengeView},
     contact::{self, ContactError},
     identity::{self, IdentityError, IdentityView},
+    lifecycle::{self, LifecycleError},
     organization::{self, ControllerOperationView, OrganizationError, OrganizationView},
-    proposal::{self, ProposalError, ProposalView},
+    proposal::{self, FinalizationView, ProposalError, ProposalView, RevocationView},
     store::{Home, StoreError},
 };
 
@@ -133,6 +134,15 @@ enum OrgAttestCommand {
         #[command(subcommand)]
         action: OrgAttestAction,
     },
+    /// Propose revocation of an existing organization attestation.
+    RevokePropose {
+        alias: String,
+        target: PathBuf,
+        #[arg(long)]
+        proposer: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -219,6 +229,14 @@ enum AttestCommand {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Revoke an attestation as its original individual issuer.
+    Revoke {
+        target: PathBuf,
+        #[arg(long)]
+        issuer: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -233,6 +251,11 @@ enum VerifyCommand {
     Attestation { proof: PathBuf },
     /// Verify a controller-set transition from public evidence.
     ControllerSet { proof: PathBuf },
+    /// Verify a target historically and its supplied revocation evidence.
+    Revocation {
+        target: PathBuf,
+        revocation: PathBuf,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -279,6 +302,8 @@ pub enum CliError {
     Organization(#[from] OrganizationError),
     #[error(transparent)]
     Proposal(#[from] ProposalError),
+    #[error(transparent)]
+    Lifecycle(#[from] LifecycleError),
     #[error("State error: cannot determine a default home; pass --home or set HEARSAY_HOME")]
     MissingHome,
 }
@@ -297,6 +322,7 @@ enum CommandOutput {
     Organization(&'static str, OrganizationView),
     Controller(&'static str, ControllerOperationView),
     Proposal(&'static str, ProposalView),
+    Revocation(&'static str, RevocationView),
 }
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
@@ -375,6 +401,18 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 CommandOutput::Attestation(
                     "issued",
                     attestation::issue_knows(&home, &config_path, &issuer, subject, &out).await?,
+                ),
+                false,
+            ),
+            AttestCommand::Revoke {
+                target,
+                issuer,
+                out,
+            } => (
+                CommandOutput::Revocation(
+                    "revoked",
+                    lifecycle::revoke_individual(&home, &config_path, &target, &issuer, &out)
+                        .await?,
                 ),
                 false,
             ),
@@ -472,6 +510,25 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                         false,
                     ),
                 },
+                OrgAttestCommand::RevokePropose {
+                    alias,
+                    target,
+                    proposer,
+                    out,
+                } => (
+                    CommandOutput::Proposal(
+                        "proposed",
+                        proposal::propose_revocation(
+                            &home,
+                            &config_path,
+                            &alias,
+                            &target,
+                            &proposer,
+                            &out,
+                        )?,
+                    ),
+                    false,
+                ),
             },
         },
         Command::Proposal(args) => match args.command {
@@ -491,21 +548,28 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 approvals,
                 finalizer,
                 out,
-            } => (
-                CommandOutput::Attestation(
-                    "finalized",
-                    proposal::finalize(
-                        &home,
-                        &config_path,
-                        &proposal_path,
-                        &approvals,
-                        &finalizer,
-                        &out,
-                    )
-                    .await?,
-                ),
-                false,
-            ),
+            } => {
+                let finalized = proposal::finalize(
+                    &home,
+                    &config_path,
+                    &proposal_path,
+                    &approvals,
+                    &finalizer,
+                    &out,
+                )
+                .await?;
+                (
+                    match finalized {
+                        FinalizationView::Attestation(view) => {
+                            CommandOutput::Attestation("finalized", view)
+                        }
+                        FinalizationView::Revocation(view) => {
+                            CommandOutput::Revocation("finalized", view)
+                        }
+                    },
+                    false,
+                )
+            }
         },
         Command::Verify(args) => match args.command {
             VerifyCommand::Attestation { proof } => (
@@ -519,6 +583,13 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 CommandOutput::Controller(
                     "valid",
                     organization::verify_controller_set(&home, &config_path, &proof)?,
+                ),
+                false,
+            ),
+            VerifyCommand::Revocation { target, revocation } => (
+                CommandOutput::Revocation(
+                    "valid",
+                    lifecycle::verify_revocation(&home, &config_path, &target, &revocation)?,
                 ),
                 false,
             ),
@@ -555,7 +626,8 @@ impl CliError {
             )))
             | Self::Attestation(AttestationError::Proposal(ProposalError::Organization(
                 OrganizationError::Store(StoreError::InsecurePermissions { .. }),
-            ))) => 60,
+            )))
+            | Self::Lifecycle(LifecycleError::Store(StoreError::InsecurePermissions { .. })) => 60,
             Self::Identity(IdentityError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
@@ -584,11 +656,16 @@ impl CliError {
                 OrganizationError::Keriox(crate::keriox::SmokeError::InsufficientReceipts {
                     ..
                 }),
-            ))) => 30,
+            )))
+            | Self::Lifecycle(LifecycleError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )) => 30,
             Self::Proposal(ProposalError::Pending { .. })
-            | Self::Attestation(AttestationError::Proposal(ProposalError::Pending { .. })) => 40,
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Pending { .. }))
+            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Pending { .. })) => 40,
             Self::Proposal(ProposalError::Replay(_))
-            | Self::Attestation(AttestationError::Proposal(ProposalError::Replay(_))) => 50,
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Replay(_)))
+            | Self::Lifecycle(LifecycleError::Proposal(ProposalError::Replay(_))) => 50,
             Self::Identity(IdentityError::Keriox(_)) => 20,
             Self::Contact(ContactError::Keriox(_)) => 20,
             Self::Challenge(ChallengeError::Keriox(_) | ChallengeError::Verification(_)) => 20,
@@ -607,7 +684,14 @@ impl CliError {
                 ProposalError::Keriox(_)
                 | ProposalError::Verification(_)
                 | ProposalError::Domain(crate::domain::DomainError::Said),
-            )) => 20,
+            ))
+            | Self::Lifecycle(
+                LifecycleError::Keriox(_)
+                | LifecycleError::Verification(_)
+                | LifecycleError::Domain(crate::domain::DomainError::Said)
+                | LifecycleError::Proposal(ProposalError::Keriox(_))
+                | LifecycleError::Proposal(ProposalError::Verification(_)),
+            ) => 20,
             Self::Organization(OrganizationError::Replay(_)) => 50,
             Self::Attestation(AttestationError::Domain(crate::domain::DomainError::Said)) => 20,
             Self::Identity(IdentityError::Store(_))
@@ -634,6 +718,7 @@ impl CliError {
             )
             | Self::Organization(_)
             | Self::Proposal(_)
+            | Self::Lifecycle(_)
             | Self::MissingHome => 10,
         }
     }
@@ -641,6 +726,8 @@ impl CliError {
     pub fn code(&self) -> &'static str {
         match self.exit_code() {
             60 => "INSECURE_KEY_PERMISSIONS",
+            50 => "STALE_OR_REPLAY",
+            40 => "PENDING_APPROVALS",
             30 => "WITNESS_TALLY_UNAVAILABLE",
             20 => "KERI_VERIFICATION_FAILED",
             _ => "STATE_OR_SCHEMA_ERROR",
@@ -856,6 +943,52 @@ fn print_output(output: CommandOutput, json: bool, verbose: bool) {
                     println!("Controller set: {}", view.controller_set);
                     println!("Candidate event: {}", view.candidate_event_digest);
                     println!("Proposer: {}", view.proposer);
+                }
+            }
+        }
+        CommandOutput::Revocation(action, view) => {
+            if json {
+                #[derive(Serialize)]
+                struct Output<'a> {
+                    ok: bool,
+                    action: &'a str,
+                    revocation: &'a RevocationView,
+                }
+                println!(
+                    "{}",
+                    serde_json::to_string(&Output {
+                        ok: true,
+                        action,
+                        revocation: &view,
+                    })
+                    .expect("revocation JSON serialization cannot fail")
+                );
+            } else {
+                println!(
+                    "Historical attestation: {}",
+                    if view.historical_attestation_valid {
+                        "cryptographically valid"
+                    } else {
+                        "invalid"
+                    }
+                );
+                println!("Supplied lifecycle status: {}", view.lifecycle_status);
+                println!("Revocation issuer: {}", view.issuer);
+                println!("Target SAID: {}", view.target_said);
+                println!("Revocation SAID: {}", view.revocation_said);
+                println!(
+                    "Witness receipts: {} found, {} required",
+                    view.witness_receipts, view.required_receipts
+                );
+                if let (Some(valid), Some(required)) = (
+                    view.hearsay_approvals_valid,
+                    view.hearsay_approvals_required,
+                ) {
+                    println!("Hearsay approvals: {valid} of {required} valid");
+                }
+                if verbose {
+                    println!("Anchor sequence: {}", view.anchor_sequence);
+                    println!("Anchor event: {}", view.anchor_event_digest);
                 }
             }
         }

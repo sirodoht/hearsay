@@ -94,6 +94,62 @@ fn individual_knows_proof_verifies_fresh_and_after_rotation() {
             .contains("not established"));
     }
 
+    let unauthorized = run(
+        &george_home,
+        &config,
+        vec![
+            "attest".into(),
+            "revoke".into(),
+            proof.as_os_str().to_owned(),
+            "--issuer".into(),
+            "george".into(),
+            "--out".into(),
+            root.path()
+                .join("unauthorized-revocation.hsy")
+                .into_os_string(),
+        ],
+    );
+    assert_eq!(unauthorized.status.code(), Some(20));
+
+    let revocation_proof = root.path().join("theo-revokes-attestation.hsy");
+    let revoked = run_json_owned(
+        &theo_home,
+        &config,
+        vec![
+            "attest".into(),
+            "revoke".into(),
+            proof.as_os_str().to_owned(),
+            "--issuer".into(),
+            "theo".into(),
+            "--out".into(),
+            revocation_proof.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(revoked["revocation"]["historical_attestation_valid"], true);
+    assert_eq!(revoked["revocation"]["lifecycle_status"], "revoked");
+    assert_eq!(revoked["revocation"]["issuer"], theo_aid);
+    assert!(revoked["revocation"]["witness_receipts"].as_u64().unwrap() >= 2);
+
+    let verified_revocation = run_json_owned(
+        &root.path().join("fresh-revocation-verifier"),
+        &config,
+        vec![
+            "verify".into(),
+            "revocation".into(),
+            proof.as_os_str().to_owned(),
+            revocation_proof.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(
+        verified_revocation["revocation"]["historical_attestation_valid"],
+        true
+    );
+    assert_eq!(
+        verified_revocation["revocation"]["lifecycle_status"],
+        "revoked"
+    );
+    assert_eq!(verified_revocation["revocation"]["issuer"], theo_aid);
+
     let tampered = root.path().join("tampered.hsy");
     tamper_record_and_rehash(&proof, &tampered);
     let rejected = run(

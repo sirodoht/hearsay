@@ -243,6 +243,145 @@ fn organization_attestation_requires_all_controller_approvals() {
     assert_eq!(verified["attestation"]["issuer"], embassy_aid);
     assert_eq!(verified["attestation"]["hearsay_approvals_valid"], 2);
 
+    let revocation_proposal = root.path().join("embassy-revocation.proposal.hsy");
+    let proposed_revocation = run_json_owned(
+        &theo_home,
+        &config,
+        vec![
+            "org".into(),
+            "attest".into(),
+            "revoke-propose".into(),
+            "embassy".into(),
+            proof.as_os_str().to_owned(),
+            "--proposer".into(),
+            "theo".into(),
+            "--out".into(),
+            revocation_proposal.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(
+        proposed_revocation["proposal"]["action"],
+        "revoke-personally-known"
+    );
+
+    let theo_revocation_approval = root.path().join("theo-revocation.approval.hsy");
+    let zarinah_revocation_approval = root.path().join("zarinah-revocation.approval.hsy");
+    run_json_owned(
+        &theo_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "approve".into(),
+            revocation_proposal.as_os_str().to_owned(),
+            "--controller".into(),
+            "theo".into(),
+            "--out".into(),
+            theo_revocation_approval.as_os_str().to_owned(),
+        ],
+    );
+    run_json_owned(
+        &zarinah_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "approve".into(),
+            revocation_proposal.as_os_str().to_owned(),
+            "--controller".into(),
+            "zarinah".into(),
+            "--out".into(),
+            zarinah_revocation_approval.as_os_str().to_owned(),
+        ],
+    );
+
+    let pending_revocation = run_owned(
+        &theo_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "finalize".into(),
+            revocation_proposal.as_os_str().to_owned(),
+            theo_revocation_approval.as_os_str().to_owned(),
+            "--finalizer".into(),
+            "theo".into(),
+            "--out".into(),
+            root.path().join("pending-revocation.hsy").into_os_string(),
+        ],
+    );
+    assert_eq!(pending_revocation.status.code(), Some(40));
+
+    let revocation_proof = root.path().join("embassy-revokes-attestation.hsy");
+    let finalized_revocation = run_json_owned(
+        &theo_home,
+        &config,
+        vec![
+            "proposal".into(),
+            "finalize".into(),
+            revocation_proposal.as_os_str().to_owned(),
+            theo_revocation_approval.as_os_str().to_owned(),
+            zarinah_revocation_approval.as_os_str().to_owned(),
+            "--finalizer".into(),
+            "theo".into(),
+            "--out".into(),
+            revocation_proof.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(
+        finalized_revocation["revocation"]["historical_attestation_valid"],
+        true
+    );
+    assert_eq!(
+        finalized_revocation["revocation"]["lifecycle_status"],
+        "revoked"
+    );
+    assert_eq!(finalized_revocation["revocation"]["issuer"], embassy_aid);
+    assert_eq!(
+        finalized_revocation["revocation"]["hearsay_approvals_valid"],
+        2
+    );
+
+    let verified_revocation = run_json_owned(
+        &root.path().join("fresh-revocation-verifier"),
+        &config,
+        vec![
+            "verify".into(),
+            "revocation".into(),
+            proof.as_os_str().to_owned(),
+            revocation_proof.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(
+        verified_revocation["revocation"]["historical_attestation_valid"],
+        true
+    );
+    assert_eq!(
+        verified_revocation["revocation"]["lifecycle_status"],
+        "revoked"
+    );
+    assert_eq!(
+        verified_revocation["revocation"]["hearsay_approvals_valid"],
+        2
+    );
+
+    let missing_revocation_approval = root.path().join("missing-revocation-approval.hsy");
+    remove_controller_approval_for_action(
+        &revocation_proof,
+        &missing_revocation_approval,
+        "revocation-proof",
+        zarinah_aid,
+        "revoke-personally-known",
+    );
+    let missing_revocation_result = run_owned(
+        &root.path().join("missing-revocation-verifier"),
+        &config,
+        vec![
+            "verify".into(),
+            "revocation".into(),
+            proof.as_os_str().to_owned(),
+            missing_revocation_approval.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(missing_revocation_result.status.code(), Some(40));
+
     let missing = root.path().join("missing-approval.hsy");
     remove_controller_approval(&proof, &missing, zarinah_aid);
     let missing_result = run_owned(
@@ -275,7 +414,37 @@ fn organization_attestation_requires_all_controller_approvals() {
 }
 
 fn remove_controller_approval(source: &Path, destination: &Path, controller: &str) {
-    let bundle = Bundle::read(source, "organization-attestation-proof").unwrap();
+    remove_controller_approval_for_action(
+        source,
+        destination,
+        "organization-attestation-proof",
+        controller,
+        "issue-personally-known",
+    );
+}
+
+fn remove_controller_approval_for_action(
+    source: &Path,
+    destination: &Path,
+    bundle_kind: &str,
+    controller: &str,
+    action: &str,
+) {
+    let bundle = Bundle::read(source, bundle_kind).unwrap();
+    let proposal_said = bundle
+        .files()
+        .filter_map(|(path, bytes)| {
+            path.starts_with("records/")
+                .then_some(bytes)
+                .and_then(|bytes| {
+                    let value: Value = serde_json::from_slice(bytes).ok()?;
+                    (value["schema"] == "hearsay.organization-action-proposal/v1"
+                        && value["action"]["kind"] == action)
+                        .then(|| value["said"].as_str().unwrap().to_owned())
+                })
+        })
+        .next()
+        .unwrap();
     let mut removed_said = None;
     for (path, bytes) in bundle.files() {
         if !path.starts_with("records/") {
@@ -284,16 +453,15 @@ fn remove_controller_approval(source: &Path, destination: &Path, controller: &st
         let Ok(value) = serde_json::from_slice::<Value>(bytes) else {
             continue;
         };
-        if value["schema"] == "hearsay.controller-approval/v1" && value["controller"] == controller
+        if value["schema"] == "hearsay.controller-approval/v1"
+            && value["controller"] == controller
+            && value["proposal"] == proposal_said
         {
             removed_said = value["said"].as_str().map(str::to_owned);
         }
     }
     let removed_said = removed_said.unwrap();
-    let mut builder = BundleBuilder::new(
-        "organization-attestation-proof",
-        bundle.manifest.root_record.clone(),
-    );
+    let mut builder = BundleBuilder::new(bundle_kind, bundle.manifest.root_record.clone());
     for (path, bytes) in bundle.files() {
         if path == format!("records/{removed_said}.json")
             || path == format!("envelopes/{removed_said}.cesr")
