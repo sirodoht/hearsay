@@ -242,26 +242,6 @@ impl Home {
         Ok(path)
     }
 
-    pub fn proof_verification_db(&self, root: &str) -> Result<PathBuf, StoreError> {
-        let safe = root
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
-        if root.is_empty() || !safe {
-            return Err(StoreError::Other(
-                "invalid proof root for verification store".to_owned(),
-            ));
-        }
-        let path = self
-            .root
-            .join("keri")
-            .join("verification")
-            .join("proofs")
-            .join(root)
-            .join("db");
-        create_private_dir(&path)?;
-        Ok(path)
-    }
-
     pub fn identity_aliases(&self) -> Result<Vec<String>, StoreError> {
         let root = self.root.join("keri");
         let entries = fs::read_dir(&root).map_err(|source| read_error(&root, source))?;

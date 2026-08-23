@@ -166,17 +166,20 @@ pub fn verify(
         ));
     }
 
+    let verification = tempfile::tempdir_in(home.root()).map_err(|error| {
+        StoreError::Other(format!("cannot create verification directory: {error}"))
+    })?;
     let controller = Controller::new(ControllerConfig {
-        db_path: home.proof_verification_db(&root)?,
+        db_path: verification.path().to_path_buf(),
         ..Default::default()
     })
     .map_err(|error| SmokeError::Keriox(error.to_string()))?;
-    import_kel_if_missing(
+    import_kel(
         &controller,
         &record.issuer,
         bundle.file(&format!("keri/events/{issuer}.cesr"))?,
     )?;
-    import_kel_if_missing(
+    import_kel(
         &controller,
         &record.subject,
         bundle.file(&format!("keri/events/{subject}.cesr"))?,
@@ -222,14 +225,11 @@ pub fn verify(
     })
 }
 
-fn import_kel_if_missing(
+fn import_kel(
     controller: &Controller,
     aid: &IdentifierPrefix,
     kel: &[u8],
 ) -> Result<(), AttestationError> {
-    if controller.find_state(aid).is_ok() {
-        return Ok(());
-    }
     let messages = parse_event_stream(kel)
         .map_err(|error| AttestationError::Verification(error.to_string()))?;
     if messages.is_empty() {

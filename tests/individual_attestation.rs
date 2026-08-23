@@ -107,6 +107,19 @@ fn individual_knows_proof_verifies_fresh_and_after_rotation() {
             .contains("not established"));
     }
 
+    let invalid_kel = root.path().join("invalid-kel.hsy");
+    replace_issuer_kel_with_invalid_bytes(&proof, &invalid_kel);
+    let invalid_kel_result = run(
+        &root.path().join("verifier-before"),
+        &config,
+        vec![
+            "verify".into(),
+            "attestation".into(),
+            invalid_kel.as_os_str().to_owned(),
+        ],
+    );
+    assert_eq!(invalid_kel_result.status.code(), Some(20));
+
     let unauthorized = run(
         &george_home,
         &config,
@@ -298,6 +311,24 @@ fn duplicate_issuer_kel(source: &Path, destination: &Path) {
     for (path, bytes) in bundle.files() {
         let bytes = if path == issuer_kel_path {
             [bytes, bytes].concat()
+        } else {
+            bytes.to_vec()
+        };
+        builder = builder.add(path, bytes).unwrap();
+    }
+    builder.write(destination).unwrap();
+}
+
+fn replace_issuer_kel_with_invalid_bytes(source: &Path, destination: &Path) {
+    let bundle = Bundle::read(source, "individual-attestation-proof").unwrap();
+    let root = bundle.manifest.root_record.clone();
+    let record: KnowsV1 =
+        serde_json::from_slice(bundle.file(&format!("records/{root}.json")).unwrap()).unwrap();
+    let issuer_kel_path = format!("keri/events/{}.cesr", record.issuer);
+    let mut builder = BundleBuilder::new("individual-attestation-proof", root);
+    for (path, bytes) in bundle.files() {
+        let bytes = if path == issuer_kel_path {
+            b"not a KERI event stream".to_vec()
         } else {
             bytes.to_vec()
         };
