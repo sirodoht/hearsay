@@ -9,7 +9,13 @@ use keri_controller::{
 };
 use keri_core::{
     actor::{parse_event_stream, possible_response::PossibleResponse},
-    event::sections::threshold::SignatureThreshold,
+    event::{
+        event_data::EventData,
+        sections::{
+            seal::{DigestSeal, Seal},
+            threshold::SignatureThreshold,
+        },
+    },
     event_message::signed_event_message::{Message, Notice},
     signer::Signer,
 };
@@ -44,6 +50,15 @@ pub struct SmokeResult {
     pub required_receipts: usize,
     pub sequence: u64,
     pub event_digest: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct AnchorResult {
+    pub identity: SmokeResult,
+    pub kel: Vec<u8>,
+    pub anchor_sequence: u64,
+    pub anchor_event_digest: String,
+    pub anchor_receipts: usize,
 }
 
 pub fn generate_seed() -> SeedPrefix {
@@ -118,18 +133,103 @@ pub fn export_kel(
     network: &NetworkConfig,
 ) -> Result<(Vec<u8>, SmokeResult), SmokeError> {
     let (_controller, identifier) = load_identifier(store_path, aid.clone())?;
+    let bytes = export_identifier_kel(&identifier)?;
+    let result = describe_identifier(&identifier, network)?;
+    Ok((bytes, result))
+}
+
+pub async fn anchor_record(
+    network: &NetworkConfig,
+    store_path: &Path,
+    aid: IdentifierPrefix,
+    current_seed: &SeedPrefix,
+    record_said: &said::SelfAddressingIdentifier,
+) -> Result<AnchorResult, SmokeError> {
+    network.validate()?;
+    let (_controller, mut identifier) = load_identifier(store_path, aid)?;
+    let signer = Signer::new_with_seed(current_seed).map_err(keriox_error)?;
+    let current_key = BasicPrefix::Ed25519(signer.public_key());
+    if identifier.current_public_keys().map_err(keriox_error)? != [current_key] {
+        return Err(SmokeError::PreRotationMismatch);
+    }
+    let event = identifier
+        .anchor(std::slice::from_ref(record_said))
+        .map_err(keriox_error)?;
+    let signature =
+        SelfSigningPrefix::Ed25519Sha512(signer.sign(event.as_bytes()).map_err(keriox_error)?);
+    identifier
+        .finalize_anchor(event.as_bytes(), signature)
+        .await
+        .map_err(keriox_error)?;
+    identifier.notify_witnesses().await.map_err(keriox_error)?;
+    collect_receipts(
+        &mut identifier,
+        &signer,
+        network,
+        network.witness_threshold as usize,
+    )
+    .await?;
+    let (anchor_sequence, anchor_event_digest, anchor_receipts) =
+        find_anchor(&identifier, record_said)?;
+    let kel = export_identifier_kel(&identifier)?;
+    let identity = describe_identifier(&identifier, network)?;
+    Ok(AnchorResult {
+        identity,
+        kel,
+        anchor_sequence,
+        anchor_event_digest,
+        anchor_receipts,
+    })
+}
+
+fn export_identifier_kel(identifier: &Identifier) -> Result<Vec<u8>, SmokeError> {
     let kel = identifier
         .get_own_kel()
-        .ok_or_else(|| SmokeError::MissingKel(aid.to_str()))?;
-    let bytes = kel.into_iter().try_fold(
+        .ok_or_else(|| SmokeError::MissingKel(identifier.id().to_str()))?;
+    kel.into_iter().try_fold(
         Vec::new(),
         |mut bytes, notice| -> Result<Vec<u8>, SmokeError> {
             bytes.extend(Message::Notice(notice).to_cesr().map_err(keriox_error)?);
             Ok(bytes)
         },
-    )?;
-    let result = describe_identifier(&identifier, network)?;
-    Ok((bytes, result))
+    )
+}
+
+pub(crate) fn find_anchor(
+    identifier: &Identifier,
+    record_said: &said::SelfAddressingIdentifier,
+) -> Result<(u64, String, usize), SmokeError> {
+    let expected_seal = Seal::Digest(DigestSeal::new(record_said.clone()));
+    let kel = identifier
+        .get_own_kel()
+        .ok_or_else(|| SmokeError::MissingKel(identifier.id().to_str()))?;
+    kel.into_iter()
+        .find_map(|notice| match notice {
+            Notice::Event(event) => match &event.event_message.data.event_data {
+                EventData::Ixn(interaction) if interaction.data.contains(&expected_seal) => Some(
+                    event
+                        .event_message
+                        .digest()
+                        .map_err(keriox_error)
+                        .map(|digest| {
+                            (
+                                event.event_message.data.get_sn(),
+                                digest.to_string(),
+                                event.witness_receipts.as_ref().map(Vec::len).unwrap_or(0),
+                            )
+                        }),
+                ),
+                _ => None,
+            },
+            _ => None,
+        })
+        .transpose()?
+        .ok_or_else(|| {
+            SmokeError::Keriox(format!(
+                "identifier {} does not anchor record {record_said}",
+                identifier.id().to_str()
+            ))
+        })
 }
 
 pub fn import_and_verify_kel(

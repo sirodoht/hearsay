@@ -5,6 +5,7 @@ use keri_controller::IdentifierPrefix;
 use serde::Serialize;
 
 use crate::{
+    attestation::{self, AttestationError, AttestationView},
     challenge::{self, ChallengeError, ChallengeView},
     contact::{self, ContactError},
     identity::{self, IdentityError, IdentityView},
@@ -43,6 +44,10 @@ enum Command {
     Identity(IdentityArgs),
     /// Create, answer, or verify a live control challenge.
     Challenge(ChallengeArgs),
+    /// Issue an individual personally-known attestation.
+    Attest(AttestArgs),
+    /// Verify proof bundles from public evidence.
+    Verify(VerifyArgs),
 }
 
 #[derive(Debug, Args)]
@@ -78,6 +83,36 @@ enum ChallengeCommand {
         challenge: PathBuf,
         response: PathBuf,
     },
+}
+
+#[derive(Debug, Args)]
+struct AttestArgs {
+    #[command(subcommand)]
+    command: AttestCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum AttestCommand {
+    /// Assert that the issuer personally knows the subject AID.
+    Knows {
+        subject: IdentifierPrefix,
+        #[arg(long)]
+        issuer: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+}
+
+#[derive(Debug, Args)]
+struct VerifyArgs {
+    #[command(subcommand)]
+    command: VerifyCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum VerifyCommand {
+    /// Verify an individual or organization attestation proof.
+    Attestation { proof: PathBuf },
 }
 
 #[derive(Debug, Subcommand)]
@@ -118,6 +153,8 @@ pub enum CliError {
     Contact(#[from] ContactError),
     #[error(transparent)]
     Challenge(#[from] ChallengeError),
+    #[error(transparent)]
+    Attestation(#[from] AttestationError),
     #[error("State error: cannot determine a default home; pass --home or set HEARSAY_HOME")]
     MissingHome,
 }
@@ -132,6 +169,7 @@ struct JsonError<'a> {
 enum CommandOutput {
     Identity(&'static str, IdentityView),
     Challenge(&'static str, ChallengeView),
+    Attestation(&'static str, AttestationView),
 }
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
@@ -201,6 +239,28 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                 false,
             ),
         },
+        Command::Attest(args) => match args.command {
+            AttestCommand::Knows {
+                subject,
+                issuer,
+                out,
+            } => (
+                CommandOutput::Attestation(
+                    "issued",
+                    attestation::issue_knows(&home, &config_path, &issuer, subject, &out).await?,
+                ),
+                false,
+            ),
+        },
+        Command::Verify(args) => match args.command {
+            VerifyCommand::Attestation { proof } => (
+                CommandOutput::Attestation(
+                    "valid",
+                    attestation::verify(&home, &config_path, &proof)?,
+                ),
+                false,
+            ),
+        },
     };
     drop(quiet_stdout);
     if warn_plaintext && !cli.json {
@@ -218,6 +278,9 @@ impl CliError {
             Self::Identity(IdentityError::Store(StoreError::InsecurePermissions { .. })) => 60,
             Self::Contact(ContactError::Store(StoreError::InsecurePermissions { .. })) => 60,
             Self::Challenge(ChallengeError::Store(StoreError::InsecurePermissions { .. })) => 60,
+            Self::Attestation(AttestationError::Store(StoreError::InsecurePermissions {
+                ..
+            })) => 60,
             Self::Identity(IdentityError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
@@ -227,9 +290,16 @@ impl CliError {
             Self::Challenge(ChallengeError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
+            Self::Attestation(AttestationError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )) => 30,
             Self::Identity(IdentityError::Keriox(_)) => 20,
             Self::Contact(ContactError::Keriox(_)) => 20,
             Self::Challenge(ChallengeError::Keriox(_) | ChallengeError::Verification(_)) => 20,
+            Self::Attestation(AttestationError::Keriox(_) | AttestationError::Verification(_)) => {
+                20
+            }
+            Self::Attestation(AttestationError::Domain(crate::domain::DomainError::Said)) => 20,
             Self::Identity(IdentityError::Store(_))
             | Self::Contact(
                 ContactError::Store(_)
@@ -243,6 +313,13 @@ impl CliError {
                 | ChallengeError::Bundle(_)
                 | ChallengeError::Json(_)
                 | ChallengeError::Schema(_),
+            )
+            | Self::Attestation(
+                AttestationError::Store(_)
+                | AttestationError::Bundle(_)
+                | AttestationError::Domain(_)
+                | AttestationError::Contact(_)
+                | AttestationError::Json(_),
             )
             | Self::MissingHome => 10,
         }
@@ -296,6 +373,40 @@ fn print_output(output: CommandOutput, json: bool, verbose: bool) {
                     println!("Response SAID: {response}");
                 }
                 println!("Current-control proof valid: {}", view.valid);
+            }
+        }
+        CommandOutput::Attestation(action, view) => {
+            if json {
+                #[derive(Serialize)]
+                struct Output<'a> {
+                    ok: bool,
+                    action: &'a str,
+                    attestation: &'a AttestationView,
+                }
+                println!(
+                    "{}",
+                    serde_json::to_string(&Output {
+                        ok: true,
+                        action,
+                        attestation: &view,
+                    })
+                    .expect("attestation JSON serialization cannot fail")
+                );
+            } else {
+                println!(
+                    "Hearsay verification: {}",
+                    if view.valid { "VALID" } else { "INVALID" }
+                );
+                println!("Relationship: {}", view.relationship);
+                println!("Issuer: {}", view.issuer);
+                println!("Subject: {}", view.subject);
+                println!("Record SAID: {}", view.record_said);
+                println!("Anchor sequence: {}", view.anchor_sequence);
+                println!(
+                    "Witness receipts: {} found, {} required",
+                    view.witness_receipts, view.required_receipts
+                );
+                println!("Lifecycle: {}", view.lifecycle_status);
             }
         }
     }

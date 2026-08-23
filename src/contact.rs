@@ -39,6 +39,37 @@ pub struct ContactRecord {
     pub watcher: NetworkEndpoint,
 }
 
+impl ContactRecord {
+    pub fn from_network(aid: IdentifierPrefix, network: &NetworkConfig) -> Self {
+        Self {
+            schema: CONTACT_SCHEMA.to_owned(),
+            aid,
+            witness_threshold: network.witness_threshold,
+            witnesses: network.witnesses.clone(),
+            watcher: network.watcher.clone(),
+        }
+    }
+
+    pub fn validate(&self, configured: &NetworkConfig) -> Result<(), ContactError> {
+        if self.schema != CONTACT_SCHEMA {
+            return Err(ContactError::Schema(self.schema.clone()));
+        }
+        let contact_network = NetworkConfig {
+            schema: configured.schema.clone(),
+            witness_threshold: self.witness_threshold,
+            witnesses: self.witnesses.clone(),
+            watcher: self.watcher.clone(),
+        };
+        contact_network.validate().map_err(SmokeError::from)?;
+        if serde_json::to_value(&contact_network)? != serde_json::to_value(configured)? {
+            return Err(ContactError::Schema(
+                "contact endpoints do not match configured network".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 pub fn export(
     home: &Home,
     config_path: &Path,
@@ -48,13 +79,7 @@ pub fn export(
     let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
     let stored = home.load_identity(alias)?;
     let (kel, result) = keriox::export_kel(&stored.db_path, stored.metadata.aid.clone(), &network)?;
-    let record = ContactRecord {
-        schema: CONTACT_SCHEMA.to_owned(),
-        aid: stored.metadata.aid.clone(),
-        witness_threshold: network.witness_threshold,
-        witnesses: network.witnesses.clone(),
-        watcher: network.watcher.clone(),
-    };
+    let record = ContactRecord::from_network(stored.metadata.aid.clone(), &network);
     let contact_json = serde_json::to_vec_pretty(&record)?;
     let aid = record.aid.to_str();
     BundleBuilder::new("contact", &aid)
@@ -73,24 +98,9 @@ pub fn import(home: &Home, config_path: &Path, input: &Path) -> Result<IdentityV
         .find_map(|(path, _)| path.starts_with("contacts/").then_some(path))
         .ok_or_else(|| BundleError::MissingFile("contacts/<aid>.json".to_owned()))?;
     let record: ContactRecord = serde_json::from_slice(bundle.file(contact_path)?)?;
-    if record.schema != CONTACT_SCHEMA {
-        return Err(ContactError::Schema(record.schema));
-    }
+    record.validate(&configured_network)?;
     if bundle.manifest.root_record != record.aid.to_str() {
         return Err(ContactError::RootMismatch);
-    }
-    let contact_network = NetworkConfig {
-        schema: configured_network.schema.clone(),
-        witness_threshold: record.witness_threshold,
-        witnesses: record.witnesses.clone(),
-        watcher: record.watcher.clone(),
-    };
-    contact_network.validate().map_err(SmokeError::from)?;
-    // The configured local trust domain is authoritative for this MVP.
-    if serde_json::to_value(&contact_network)? != serde_json::to_value(&configured_network)? {
-        return Err(ContactError::Schema(
-            "contact endpoints do not match configured network".to_owned(),
-        ));
     }
     let aid = record.aid.clone();
     let kel_path = format!("keri/events/{}.cesr", aid.to_str());

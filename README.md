@@ -91,6 +91,28 @@ Challenge nonces are 32 random bytes. Responses sign the exact challenge SAID
 and nonce using the responder's current establishment key; a response cannot
 be reused for another challenge or AID.
 
+## Individual personally-known attestations
+
+After importing George's contact, Theo can issue the single supported personal
+relationship:
+
+```bash
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  attest knows "$GEORGE_AID" --issuer theo \
+  --out theo-knows-george.hsy
+
+./target/debug/hearsay --home .demo/verifier \
+  --config config/local-network.json \
+  verify attestation theo-knows-george.hsy
+```
+
+The proof contains canonical `KnowsV1` bytes, validated public histories for
+the issuer and subject, and the witnessed issuer interaction event anchoring
+the record SAID. It contains no private key material. Without a supplied
+revocation proof, verification reports that revocation status is not
+established; it does not claim the record is currently unrevoked.
+
 Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are
 ignored by Git.
