@@ -10,6 +10,7 @@ use crate::{
     contact::{self, ContactError},
     identity::{self, IdentityError, IdentityView},
     organization::{self, ControllerOperationView, OrganizationError, OrganizationView},
+    proposal::{self, ProposalError, ProposalView},
     store::{Home, StoreError},
 };
 
@@ -49,6 +50,8 @@ enum Command {
     Attest(AttestArgs),
     /// Create or inspect organization identities and governance.
     Org(OrgArgs),
+    /// Approve or finalize an organization action proposal.
+    Proposal(ProposalArgs),
     /// Verify proof bundles from public evidence.
     Verify(VerifyArgs),
 }
@@ -112,6 +115,64 @@ enum OrgCommand {
     Show { alias: String },
     /// Invite, accept, or finalize a controller change.
     Controller(OrgControllerArgs),
+    /// Propose an organization-issued attestation or revocation.
+    Attest(OrgAttestArgs),
+}
+
+#[derive(Debug, Args)]
+struct OrgAttestArgs {
+    #[command(subcommand)]
+    command: OrgAttestCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum OrgAttestCommand {
+    /// Build and sign an exact organization action candidate.
+    Propose {
+        alias: String,
+        #[command(subcommand)]
+        action: OrgAttestAction,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum OrgAttestAction {
+    /// Propose an organization personally-known assertion.
+    Knows {
+        subject: IdentifierPrefix,
+        #[arg(long)]
+        proposer: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+}
+
+#[derive(Debug, Args)]
+struct ProposalArgs {
+    #[command(subcommand)]
+    command: ProposalCommand,
+}
+
+#[derive(Debug, Subcommand)]
+enum ProposalCommand {
+    /// Sign an approval for the exact proposal SAID.
+    Approve {
+        proposal: PathBuf,
+        #[arg(long)]
+        controller: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Publish the exact candidate after all controller approvals validate.
+    Finalize {
+        proposal: PathBuf,
+        #[arg(required = true, num_args = 1..)]
+        approvals: Vec<PathBuf>,
+        #[arg(long)]
+        finalizer: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 #[derive(Debug, Args)]
@@ -216,6 +277,8 @@ pub enum CliError {
     Attestation(#[from] AttestationError),
     #[error(transparent)]
     Organization(#[from] OrganizationError),
+    #[error(transparent)]
+    Proposal(#[from] ProposalError),
     #[error("State error: cannot determine a default home; pass --home or set HEARSAY_HOME")]
     MissingHome,
 }
@@ -233,6 +296,7 @@ enum CommandOutput {
     Attestation(&'static str, AttestationView),
     Organization(&'static str, OrganizationView),
     Controller(&'static str, ControllerOperationView),
+    Proposal(&'static str, ProposalView),
 }
 
 pub async fn run(cli: Cli) -> Result<(), CliError> {
@@ -387,6 +451,61 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
                     false,
                 ),
             },
+            OrgCommand::Attest(args) => match args.command {
+                OrgAttestCommand::Propose { alias, action } => match action {
+                    OrgAttestAction::Knows {
+                        subject,
+                        proposer,
+                        out,
+                    } => (
+                        CommandOutput::Proposal(
+                            "proposed",
+                            proposal::propose_knows(
+                                &home,
+                                &config_path,
+                                &alias,
+                                subject,
+                                &proposer,
+                                &out,
+                            )?,
+                        ),
+                        false,
+                    ),
+                },
+            },
+        },
+        Command::Proposal(args) => match args.command {
+            ProposalCommand::Approve {
+                proposal: proposal_path,
+                controller,
+                out,
+            } => (
+                CommandOutput::Proposal(
+                    "approved",
+                    proposal::approve(&home, &config_path, &proposal_path, &controller, &out)?,
+                ),
+                false,
+            ),
+            ProposalCommand::Finalize {
+                proposal: proposal_path,
+                approvals,
+                finalizer,
+                out,
+            } => (
+                CommandOutput::Attestation(
+                    "finalized",
+                    proposal::finalize(
+                        &home,
+                        &config_path,
+                        &proposal_path,
+                        &approvals,
+                        &finalizer,
+                        &out,
+                    )
+                    .await?,
+                ),
+                false,
+            ),
         },
         Command::Verify(args) => match args.command {
             VerifyCommand::Attestation { proof } => (
@@ -427,6 +546,16 @@ impl CliError {
             Self::Organization(OrganizationError::Store(StoreError::InsecurePermissions {
                 ..
             })) => 60,
+            Self::Proposal(ProposalError::Store(StoreError::InsecurePermissions { .. }))
+            | Self::Proposal(ProposalError::Organization(OrganizationError::Store(
+                StoreError::InsecurePermissions { .. },
+            )))
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Store(
+                StoreError::InsecurePermissions { .. },
+            )))
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Organization(
+                OrganizationError::Store(StoreError::InsecurePermissions { .. }),
+            ))) => 60,
             Self::Identity(IdentityError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
@@ -442,6 +571,24 @@ impl CliError {
             Self::Organization(OrganizationError::Keriox(
                 crate::keriox::SmokeError::InsufficientReceipts { .. },
             )) => 30,
+            Self::Proposal(ProposalError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            ))
+            | Self::Proposal(ProposalError::Organization(OrganizationError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )))
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Keriox(
+                crate::keriox::SmokeError::InsufficientReceipts { .. },
+            )))
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Organization(
+                OrganizationError::Keriox(crate::keriox::SmokeError::InsufficientReceipts {
+                    ..
+                }),
+            ))) => 30,
+            Self::Proposal(ProposalError::Pending { .. })
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Pending { .. })) => 40,
+            Self::Proposal(ProposalError::Replay(_))
+            | Self::Attestation(AttestationError::Proposal(ProposalError::Replay(_))) => 50,
             Self::Identity(IdentityError::Keriox(_)) => 20,
             Self::Contact(ContactError::Keriox(_)) => 20,
             Self::Challenge(ChallengeError::Keriox(_) | ChallengeError::Verification(_)) => 20,
@@ -451,6 +598,16 @@ impl CliError {
             Self::Organization(OrganizationError::Keriox(_)) => 20,
             Self::Organization(OrganizationError::Verification(_)) => 20,
             Self::Organization(OrganizationError::Domain(crate::domain::DomainError::Said)) => 20,
+            Self::Proposal(
+                ProposalError::Keriox(_)
+                | ProposalError::Verification(_)
+                | ProposalError::Domain(crate::domain::DomainError::Said),
+            )
+            | Self::Attestation(AttestationError::Proposal(
+                ProposalError::Keriox(_)
+                | ProposalError::Verification(_)
+                | ProposalError::Domain(crate::domain::DomainError::Said),
+            )) => 20,
             Self::Organization(OrganizationError::Replay(_)) => 50,
             Self::Attestation(AttestationError::Domain(crate::domain::DomainError::Said)) => 20,
             Self::Identity(IdentityError::Store(_))
@@ -472,9 +629,11 @@ impl CliError {
                 | AttestationError::Bundle(_)
                 | AttestationError::Domain(_)
                 | AttestationError::Contact(_)
-                | AttestationError::Json(_),
+                | AttestationError::Json(_)
+                | AttestationError::Proposal(_),
             )
             | Self::Organization(_)
+            | Self::Proposal(_)
             | Self::MissingHome => 10,
         }
     }
@@ -561,6 +720,20 @@ fn print_output(output: CommandOutput, json: bool, verbose: bool) {
                     view.witness_receipts, view.required_receipts
                 );
                 println!("Lifecycle: {}", view.lifecycle_status);
+                if let (Some(valid), Some(required)) = (
+                    view.hearsay_approvals_valid,
+                    view.hearsay_approvals_required,
+                ) {
+                    println!("Hearsay approvals: {valid} of {required} valid");
+                }
+                if let Some(threshold) = view.keri_group_threshold {
+                    println!("KERIOX group threshold: {threshold}");
+                    if verbose {
+                        println!(
+                            "Policy note: generic KERI validity alone does not enforce Hearsay controller approvals"
+                        );
+                    }
+                }
             }
         }
         CommandOutput::Organization(action, view) => {
@@ -649,6 +822,40 @@ fn print_output(output: CommandOutput, json: bool, verbose: bool) {
                     println!(
                         "Policy note: generic KERI threshold 1 does not enforce Hearsay 2-of-2 approvals"
                     );
+                }
+            }
+        }
+        CommandOutput::Proposal(action, view) => {
+            if json {
+                #[derive(Serialize)]
+                struct Output<'a> {
+                    ok: bool,
+                    action: &'a str,
+                    proposal: &'a ProposalView,
+                }
+                println!(
+                    "{}",
+                    serde_json::to_string(&Output {
+                        ok: true,
+                        action,
+                        proposal: &view,
+                    })
+                    .expect("proposal JSON serialization cannot fail")
+                );
+            } else {
+                println!("Organization proposal: {action}");
+                println!("Proposal SAID: {}", view.proposal_said);
+                println!("Organization: {}", view.organization);
+                println!("Action: {}", view.action);
+                println!("Record SAID: {}", view.record_said);
+                println!(
+                    "Hearsay approvals: {} of {} valid",
+                    view.approvals_valid, view.approvals_required
+                );
+                if verbose {
+                    println!("Controller set: {}", view.controller_set);
+                    println!("Candidate event: {}", view.candidate_event_digest);
+                    println!("Proposer: {}", view.proposer);
                 }
             }
         }

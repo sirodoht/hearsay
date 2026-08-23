@@ -424,6 +424,22 @@ pub async fn finalize_controller(
         controller_set.said().to_string().as_str(),
         &controller_set.canonical_json()?,
     )?;
+    home.save_record(
+        invitation_evidence.invitation.said().to_string().as_str(),
+        &invitation_evidence.invitation.canonical_json()?,
+    )?;
+    home.save_envelope(
+        invitation_evidence.invitation.said().to_string().as_str(),
+        &serde_json::to_vec(&invitation_evidence.envelope)?,
+    )?;
+    home.save_record(
+        acceptance_evidence.acceptance.said().to_string().as_str(),
+        &acceptance_evidence.acceptance.canonical_json()?,
+    )?;
+    home.save_envelope(
+        acceptance_evidence.acceptance.said().to_string().as_str(),
+        &serde_json::to_vec(&acceptance_evidence.envelope)?,
+    )?;
     home.save_organization(
         alias,
         &serde_json::to_vec_pretty(&updated)?,
@@ -496,6 +512,16 @@ pub fn verify_controller_set(
     let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
     let bundle = Bundle::read(proof_path, "controller-addition-proof")?;
     let root = bundle.manifest.root_record.clone();
+    verify_controller_set_bundle(home, &network, &bundle, &root)
+}
+
+pub(crate) fn verify_controller_set_bundle(
+    home: &Home,
+    network: &NetworkConfig,
+    bundle: &Bundle,
+    controller_set_said: &str,
+) -> Result<ControllerOperationView, OrganizationError> {
+    let root = controller_set_said.to_owned();
     let current: ControllerSetV1 =
         serde_json::from_slice(bundle.file(&format!("records/{root}.json"))?)?;
     current.validate()?;
@@ -556,20 +582,20 @@ pub fn verify_controller_set(
     })?;
     let db = verification.path();
     let controller = keriox::verification_controller(db)?;
-    keriox::import_and_verify_kel_into(
-        &network,
+    let organization_state = keriox::import_and_verify_kel_into(
+        network,
         &controller,
         current.organization.clone(),
         organization_kel,
     )?;
     keriox::import_and_verify_kel_into(
-        &network,
+        network,
         &controller,
         invitation.inviter.clone(),
         inviter_kel,
     )?;
     keriox::import_and_verify_kel_into(
-        &network,
+        network,
         &controller,
         acceptance.controller.clone(),
         controller_kel,
@@ -619,12 +645,13 @@ pub fn verify_controller_set(
         ));
     }
     keriox::find_anchor_from(&controller, current.organization.clone(), previous.said())?;
-    let (anchor_sequence, anchor_digest, anchor_receipts) =
+    let (anchor_sequence, _anchor_digest, anchor_receipts) =
         keriox::find_anchor_from(&controller, current.organization.clone(), current.said())?;
     if anchor_sequence <= current.effective_group_event.sequence
-        || anchor_sequence != metadata.latest_sequence
-        || anchor_digest != metadata.latest_event_digest
+        || anchor_sequence > metadata.latest_sequence
         || anchor_receipts < network.witness_threshold as usize
+        || organization_state.sequence != metadata.latest_sequence
+        || organization_state.event_digest != metadata.latest_event_digest
     {
         return Err(OrganizationError::Verification(
             "current controller set lacks a consistent later witnessed organization anchor"
@@ -634,6 +661,29 @@ pub fn verify_controller_set(
     let mut verified_metadata = metadata;
     verified_metadata.witness_receipts = anchor_receipts;
     persist_received_organization(home, &verified_metadata, organization_kel)?;
+    for (said, record) in [
+        (previous.said().to_string(), previous.canonical_json()?),
+        (invitation.said().to_string(), invitation.canonical_json()?),
+        (acceptance.said().to_string(), acceptance.canonical_json()?),
+        (current.said().to_string(), current.canonical_json()?),
+    ] {
+        home.save_record(&said, &record)?;
+    }
+    home.save_envelope(
+        &invitation_said,
+        serde_json::to_vec(&invitation_envelope)?.as_slice(),
+    )?;
+    home.save_envelope(
+        &acceptance_said,
+        serde_json::to_vec(&acceptance_envelope)?.as_slice(),
+    )?;
+    for (aid, kel) in [
+        (&invitation.inviter, inviter_kel),
+        (&acceptance.controller, controller_kel),
+    ] {
+        let contact = ContactRecord::from_network(aid.clone(), network);
+        home.save_contact(aid, &serde_json::to_vec_pretty(&contact)?, kel)?;
+    }
     let mut view = operation_view(
         &verified_metadata,
         &invitation,
@@ -704,7 +754,7 @@ fn local_alias_for_aid(home: &Home, aid: &IdentifierPrefix) -> Result<String, Or
     )))
 }
 
-fn sign_envelope(
+pub(crate) fn sign_envelope(
     identity: &StoredIdentity,
     payload: &[u8],
     establishment: EventSeal,
@@ -726,7 +776,7 @@ fn sign_envelope(
     })
 }
 
-fn verify_envelope(
+pub(crate) fn verify_envelope(
     controller: &Controller,
     envelope: &GovernanceEnvelope,
     expected_signer: &IdentifierPrefix,

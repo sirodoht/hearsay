@@ -108,6 +108,36 @@ pub struct GroupControllerAddition<'a> {
     pub new_controller_key: BasicPrefix,
 }
 
+#[derive(Clone, Debug)]
+pub struct CandidateGroupEvent {
+    pub organization: IdentifierPrefix,
+    pub bytes: Vec<u8>,
+    pub digest: said::SelfAddressingIdentifier,
+    pub sequence: u64,
+    pub organization_kel: Vec<u8>,
+    pub participant_kel: Vec<u8>,
+    pub participant_establishment: EventSeal,
+}
+
+#[derive(Clone, Debug)]
+pub struct GroupActionResult {
+    pub organization: IdentifierPrefix,
+    pub sequence: u64,
+    pub event_digest: String,
+    pub witness_receipts: usize,
+    pub kel: Vec<u8>,
+    pub keri_threshold: u64,
+}
+
+pub struct GroupCandidateFinalization<'a> {
+    pub participant_aid: IdentifierPrefix,
+    pub current_seed: &'a SeedPrefix,
+    pub group_id: IdentifierPrefix,
+    pub group_kel: &'a [u8],
+    pub candidate_bytes: &'a [u8],
+    pub record_said: &'a said::SelfAddressingIdentifier,
+}
+
 pub fn generate_seed() -> SeedPrefix {
     let mut bytes = [0_u8; 32];
     OsRng.fill_bytes(&mut bytes);
@@ -661,6 +691,170 @@ where
         },
         value,
     ))
+}
+
+pub fn prepare_group_anchor(
+    network: &NetworkConfig,
+    store_path: &Path,
+    participant_aid: IdentifierPrefix,
+    group_id: IdentifierPrefix,
+    group_kel: &[u8],
+    record_said: &said::SelfAddressingIdentifier,
+) -> Result<CandidateGroupEvent, SmokeError> {
+    network.validate()?;
+    let (controller, participant) = load_identifier(store_path, participant_aid)?;
+    if controller.find_state(&group_id).is_err() {
+        import_and_verify_kel_into(network, &controller, group_id.clone(), group_kel)?;
+    } else {
+        let group = Identifier::new(
+            group_id.clone(),
+            None,
+            controller.known_events.clone(),
+            controller.communication.clone(),
+        );
+        describe_identifier(&group, network)?;
+    }
+    let candidate = controller
+        .known_events
+        .anchor_with_seal(
+            &group_id,
+            &[Seal::Digest(DigestSeal::new(record_said.clone()))],
+        )
+        .map_err(keriox_error)?;
+    let bytes = candidate.encode().map_err(keriox_error)?;
+    let digest = candidate.digest().map_err(keriox_error)?;
+    let sequence = candidate.data.get_sn();
+    Ok(CandidateGroupEvent {
+        organization: group_id.clone(),
+        bytes,
+        digest,
+        sequence,
+        organization_kel: export_kel_for(&participant, &group_id)?,
+        participant_kel: export_identifier_kel(&participant)?,
+        participant_establishment: participant
+            .get_last_establishment_event_seal()
+            .map_err(keriox_error)?,
+    })
+}
+
+pub fn verify_group_candidate_from(
+    controller: &Controller,
+    group_id: &IdentifierPrefix,
+    candidate_bytes: &[u8],
+    record_said: &said::SelfAddressingIdentifier,
+) -> Result<(said::SelfAddressingIdentifier, u64), SmokeError> {
+    let event = parse_key_event(candidate_bytes)?;
+    if event.data.get_prefix() != *group_id {
+        return Err(SmokeError::Keriox(
+            "candidate interaction event has the wrong organization prefix".to_owned(),
+        ));
+    }
+    let expected_seal = Seal::Digest(DigestSeal::new(record_said.clone()));
+    match &event.data.event_data {
+        EventData::Ixn(interaction) if interaction.data.contains(&expected_seal) => {}
+        EventData::Ixn(_) => {
+            return Err(SmokeError::Keriox(
+                "candidate interaction event anchors a different record".to_owned(),
+            ));
+        }
+        _ => {
+            return Err(SmokeError::Keriox(
+                "organization action candidate is not an interaction event".to_owned(),
+            ));
+        }
+    }
+    let state = controller
+        .known_events
+        .storage
+        .get_state(group_id)
+        .ok_or_else(|| SmokeError::MissingKel(group_id.to_str()))?;
+    state.apply(&event).map_err(keriox_error)?;
+    Ok((event.digest().map_err(keriox_error)?, event.data.get_sn()))
+}
+
+pub async fn finalize_group_candidate(
+    network: &NetworkConfig,
+    store_path: &Path,
+    finalization: GroupCandidateFinalization<'_>,
+) -> Result<GroupActionResult, SmokeError> {
+    network.validate()?;
+    let participant_aid = finalization.participant_aid;
+    let group_id = finalization.group_id;
+    let (controller, mut participant) = load_identifier(store_path, participant_aid.clone())?;
+    if controller.find_state(&group_id).is_err() {
+        import_and_verify_kel_into(
+            network,
+            &controller,
+            group_id.clone(),
+            finalization.group_kel,
+        )?;
+    }
+    let (digest, sequence) = verify_group_candidate_from(
+        &controller,
+        &group_id,
+        finalization.candidate_bytes,
+        finalization.record_said,
+    )?;
+    let event = parse_key_event(finalization.candidate_bytes)?;
+    let signer = Signer::new_with_seed(finalization.current_seed).map_err(keriox_error)?;
+    let participant_key = BasicPrefix::Ed25519(signer.public_key());
+    if participant.current_public_keys().map_err(keriox_error)? != [participant_key.clone()] {
+        return Err(SmokeError::PreRotationMismatch);
+    }
+    let group_keys = controller
+        .known_events
+        .storage
+        .get_state(&group_id)
+        .ok_or_else(|| SmokeError::MissingKel(group_id.to_str()))?
+        .current
+        .public_keys;
+    let signer_index = group_keys
+        .iter()
+        .position(|key| key == &participant_key)
+        .ok_or_else(|| {
+            SmokeError::Keriox(format!(
+                "finalizer {} is not a current group key",
+                participant_aid.to_str()
+            ))
+        })?;
+    publish_group_event(
+        &controller,
+        &mut participant,
+        &group_id,
+        &event,
+        (&signer, signer_index),
+        (&signer, network),
+    )
+    .await?;
+    let group = Identifier::new(
+        group_id.clone(),
+        None,
+        controller.known_events.clone(),
+        controller.communication.clone(),
+    );
+    let (found_sequence, event_digest, receipts) = find_anchor(&group, finalization.record_said)?;
+    if found_sequence != sequence || event_digest != digest.to_string() {
+        return Err(SmokeError::Keriox(
+            "executed group event does not match the approved candidate".to_owned(),
+        ));
+    }
+    let state = group.find_state(&group_id).map_err(keriox_error)?;
+    let keri_threshold = match state.current.threshold {
+        SignatureThreshold::Simple(value) => value,
+        SignatureThreshold::Weighted(_) => {
+            return Err(SmokeError::Keriox(
+                "weighted group thresholds are outside the MVP".to_owned(),
+            ));
+        }
+    };
+    Ok(GroupActionResult {
+        organization: group_id.clone(),
+        sequence,
+        event_digest,
+        witness_receipts: receipts,
+        kel: export_kel_for(&participant, &group_id)?,
+        keri_threshold,
+    })
 }
 
 async fn publish_group_event(

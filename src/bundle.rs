@@ -168,6 +168,17 @@ impl BundleBuilder {
 
 impl Bundle {
     pub fn read(path: &Path, expected_kind: &str) -> Result<Self, BundleError> {
+        let bundle = Self::read_any(path)?;
+        if bundle.manifest.kind != expected_kind {
+            return Err(BundleError::Kind {
+                expected: expected_kind.to_owned(),
+                found: bundle.manifest.kind,
+            });
+        }
+        Ok(bundle)
+    }
+
+    pub fn read_any(path: &Path) -> Result<Self, BundleError> {
         let file = File::open(path).map_err(|source| BundleError::Read {
             path: path.display().to_string(),
             source,
@@ -212,12 +223,6 @@ impl Bundle {
         let manifest: Manifest = serde_json::from_slice(&manifest_bytes)?;
         if manifest.schema != BUNDLE_SCHEMA {
             return Err(BundleError::Schema(manifest.schema));
-        }
-        if manifest.kind != expected_kind {
-            return Err(BundleError::Kind {
-                expected: expected_kind.to_owned(),
-                found: manifest.kind,
-            });
         }
         let mut listed = HashSet::new();
         for listed_file in &manifest.files {

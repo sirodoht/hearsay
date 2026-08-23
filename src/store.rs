@@ -314,6 +314,26 @@ impl Home {
         )
     }
 
+    pub fn load_record(&self, said: &str) -> Result<Vec<u8>, StoreError> {
+        validate_record_key(said)?;
+        let path = self.root.join("records").join(format!("{said}.json"));
+        fs::read(&path).map_err(|source| read_error(path, source))
+    }
+
+    pub fn save_envelope(&self, said: &str, bytes: &[u8]) -> Result<(), StoreError> {
+        validate_record_key(said)?;
+        write_private(
+            &self.root.join("envelopes").join(format!("{said}.cesr")),
+            bytes,
+        )
+    }
+
+    pub fn load_envelope(&self, said: &str) -> Result<Vec<u8>, StoreError> {
+        validate_record_key(said)?;
+        let path = self.root.join("envelopes").join(format!("{said}.cesr"));
+        fs::read(&path).map_err(|source| read_error(path, source))
+    }
+
     pub fn save_organization(
         &self,
         alias: &str,

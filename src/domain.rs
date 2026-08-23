@@ -12,6 +12,8 @@ pub const KNOWS_SCHEMA: &str = "hearsay.knows/v1";
 pub const CONTROLLER_SET_SCHEMA: &str = "hearsay.controller-set/v1";
 pub const CONTROLLER_INVITATION_SCHEMA: &str = "hearsay.controller-invitation/v1";
 pub const CONTROLLER_ACCEPTANCE_SCHEMA: &str = "hearsay.controller-acceptance/v1";
+pub const ORGANIZATION_ACTION_PROPOSAL_SCHEMA: &str = "hearsay.organization-action-proposal/v1";
+pub const CONTROLLER_APPROVAL_SCHEMA: &str = "hearsay.controller-approval/v1";
 
 #[derive(Debug, thiserror::Error)]
 pub enum DomainError {
@@ -88,6 +90,54 @@ pub struct ControllerAcceptanceV1 {
     pub organization: IdentifierPrefix,
     pub controller: IdentifierPrefix,
     pub controller_key_state: KeyStateReference,
+    pub nonce: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OrganizationActionKind {
+    IssuePersonallyKnown,
+    RevokePersonallyKnown,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrganizationAction {
+    pub kind: OrganizationActionKind,
+    pub record: SelfAddressingIdentifier,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, SAD)]
+#[serde(deny_unknown_fields)]
+pub struct OrganizationActionProposalV1 {
+    pub schema: String,
+    #[said]
+    pub said: Option<SelfAddressingIdentifier>,
+    pub organization: IdentifierPrefix,
+    pub controller_set: SelfAddressingIdentifier,
+    pub action: OrganizationAction,
+    pub candidate_event_digest: SelfAddressingIdentifier,
+    pub proposer: IdentifierPrefix,
+    pub nonce: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ApprovalDecision {
+    Approve,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, SAD)]
+#[serde(deny_unknown_fields)]
+pub struct ControllerApprovalV1 {
+    pub schema: String,
+    #[said]
+    pub said: Option<SelfAddressingIdentifier>,
+    pub proposal: SelfAddressingIdentifier,
+    pub organization: IdentifierPrefix,
+    pub controller_set: SelfAddressingIdentifier,
+    pub controller: IdentifierPrefix,
+    pub decision: ApprovalDecision,
     pub nonce: String,
 }
 
@@ -399,6 +449,92 @@ impl ControllerAcceptanceV1 {
     }
 }
 
+impl OrganizationActionProposalV1 {
+    pub fn new(
+        organization: IdentifierPrefix,
+        controller_set: SelfAddressingIdentifier,
+        action: OrganizationAction,
+        candidate_event_digest: SelfAddressingIdentifier,
+        proposer: IdentifierPrefix,
+    ) -> Result<Self, DomainError> {
+        let mut record = Self {
+            schema: ORGANIZATION_ACTION_PROPOSAL_SCHEMA.to_owned(),
+            said: None,
+            organization,
+            controller_set,
+            action,
+            candidate_event_digest,
+            proposer,
+            nonce: random_nonce(),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate()?;
+        Ok(record)
+    }
+
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if self.schema != ORGANIZATION_ACTION_PROPOSAL_SCHEMA {
+            return Err(DomainError::Schema(self.schema.clone()));
+        }
+        validate_nonce(&self.nonce)?;
+        validate_record_said(
+            self.said.as_ref(),
+            self.derivation_data(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON),
+        )
+    }
+
+    pub fn canonical_json(&self) -> Result<Vec<u8>, DomainError> {
+        self.validate()?;
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    pub fn said(&self) -> &SelfAddressingIdentifier {
+        self.said.as_ref().expect("validated records have a SAID")
+    }
+}
+
+impl ControllerApprovalV1 {
+    pub fn new(
+        proposal: &OrganizationActionProposalV1,
+        controller: IdentifierPrefix,
+    ) -> Result<Self, DomainError> {
+        proposal.validate()?;
+        let mut record = Self {
+            schema: CONTROLLER_APPROVAL_SCHEMA.to_owned(),
+            said: None,
+            proposal: proposal.said().clone(),
+            organization: proposal.organization.clone(),
+            controller_set: proposal.controller_set.clone(),
+            controller,
+            decision: ApprovalDecision::Approve,
+            nonce: random_nonce(),
+        };
+        record.compute_digest(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON);
+        record.validate()?;
+        Ok(record)
+    }
+
+    pub fn validate(&self) -> Result<(), DomainError> {
+        if self.schema != CONTROLLER_APPROVAL_SCHEMA {
+            return Err(DomainError::Schema(self.schema.clone()));
+        }
+        validate_nonce(&self.nonce)?;
+        validate_record_said(
+            self.said.as_ref(),
+            self.derivation_data(&HashFunctionCode::Blake3_256, &SerializationFormats::JSON),
+        )
+    }
+
+    pub fn canonical_json(&self) -> Result<Vec<u8>, DomainError> {
+        self.validate()?;
+        Ok(serde_json::to_vec(self)?)
+    }
+
+    pub fn said(&self) -> &SelfAddressingIdentifier {
+        self.said.as_ref().expect("validated records have a SAID")
+    }
+}
+
 pub fn random_nonce() -> String {
     let mut bytes = [0_u8; 32];
     OsRng.fill_bytes(&mut bytes);
@@ -554,5 +690,40 @@ mod tests {
         let mut invalid = invitation;
         invalid.proposed_controllers.swap(0, 1);
         assert!(matches!(invalid.validate(), Err(DomainError::Policy(_))));
+    }
+
+    #[test]
+    fn proposal_and_approval_bind_the_exact_action() {
+        let organization = aid("EDe97LT2jAfzZVorE1rnEHvBc064wWnGelgCY2o5hGSb");
+        let controller = aid("EO4QMbnknbi7Lq8f6yzO1jbuwfiBrNT98GEFg-nK0sXI");
+        let record: SelfAddressingIdentifier = "EL_zd3eUYyqLREPc6K7ds3NZ2k6VYi8UwPTZkFb_f5f0"
+            .parse()
+            .unwrap();
+        let controller_set: SelfAddressingIdentifier =
+            "EPDK2JV7T_7IpgL-bFV_qD52q3WmYoiCjCkU_LZ6RbJx"
+                .parse()
+                .unwrap();
+        let candidate: SelfAddressingIdentifier = "EBf11G4J7l5WvBzqY6Uhi0nT6dhgG09dWmPjFQFz4TgP"
+            .parse()
+            .unwrap();
+        let mut proposal = OrganizationActionProposalV1::new(
+            organization,
+            controller_set,
+            OrganizationAction {
+                kind: OrganizationActionKind::IssuePersonallyKnown,
+                record,
+            },
+            candidate,
+            controller.clone(),
+        )
+        .unwrap();
+        let approval = ControllerApprovalV1::new(&proposal, controller).unwrap();
+        proposal.validate().unwrap();
+        approval.validate().unwrap();
+        assert_eq!(approval.proposal, *proposal.said());
+        assert_eq!(approval.controller_set, proposal.controller_set);
+
+        proposal.action.kind = OrganizationActionKind::RevokePersonallyKnown;
+        assert!(matches!(proposal.validate(), Err(DomainError::Said)));
     }
 }

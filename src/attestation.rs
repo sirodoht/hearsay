@@ -28,6 +28,8 @@ pub enum AttestationError {
     Contact(#[from] ContactError),
     #[error(transparent)]
     Keriox(#[from] SmokeError),
+    #[error(transparent)]
+    Proposal(#[from] crate::proposal::ProposalError),
     #[error("Schema error: invalid attestation JSON: {0}")]
     Json(#[from] serde_json::Error),
     #[error("Verification error: {0}")]
@@ -46,6 +48,12 @@ pub struct AttestationView {
     pub witness_receipts: usize,
     pub required_receipts: usize,
     pub lifecycle_status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hearsay_approvals_valid: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hearsay_approvals_required: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keri_group_threshold: Option<u64>,
 }
 
 pub async fn issue_knows(
@@ -106,6 +114,9 @@ pub async fn issue_knows(
         witness_receipts: anchored.anchor_receipts,
         required_receipts: network.witness_threshold as usize,
         lifecycle_status: "revocation status not established by supplied evidence",
+        hearsay_approvals_valid: None,
+        hearsay_approvals_required: None,
+        keri_group_threshold: None,
     })
 }
 
@@ -114,6 +125,19 @@ pub fn verify(
     config_path: &Path,
     proof_path: &Path,
 ) -> Result<AttestationView, AttestationError> {
+    let kind = Bundle::read_any(proof_path)?.manifest.kind;
+    if kind == "organization-attestation-proof" {
+        return Ok(crate::proposal::verify_attestation(
+            home,
+            config_path,
+            proof_path,
+        )?);
+    }
+    if kind != "individual-attestation-proof" {
+        return Err(AttestationError::Verification(format!(
+            "unsupported attestation proof kind {kind:?}"
+        )));
+    }
     let network = NetworkConfig::load(config_path).map_err(SmokeError::from)?;
     let bundle = Bundle::read(proof_path, "individual-attestation-proof")?;
     let root = bundle.manifest.root_record.clone();
@@ -189,6 +213,9 @@ pub fn verify(
         witness_receipts,
         required_receipts: network.witness_threshold as usize,
         lifecycle_status: "revocation status not established by supplied evidence",
+        hearsay_approvals_valid: None,
+        hearsay_approvals_required: None,
+        keri_group_threshold: None,
     })
 }
 

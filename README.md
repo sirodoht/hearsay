@@ -171,6 +171,46 @@ effective witnessed rotation whose key ordering is `[Theo, Zarinah]`. Both
 events retain the Embassy prefix. A later witnessed interaction event anchors
 the version-2 controller set.
 
+## Organization personally-known attestations
+
+An Embassy assertion is proposed as exact canonical record and KERI candidate
+event bytes, then approved independently by both current controllers:
+
+```bash
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  org attest propose embassy knows "$GEORGE_AID" --proposer theo \
+  --out embassy-knows-george.proposal.hsy
+
+./target/debug/hearsay --home .demo/theo \
+  --config config/local-network.json \
+  proposal approve embassy-knows-george.proposal.hsy --controller theo \
+  --out theo.approval.hsy
+
+./target/debug/hearsay --home .demo/zarinah \
+  --config config/local-network.json \
+  proposal approve embassy-knows-george.proposal.hsy --controller zarinah \
+  --out zarinah.approval.hsy
+
+./target/debug/hearsay --home .demo/zarinah \
+  --config config/local-network.json \
+  proposal finalize embassy-knows-george.proposal.hsy \
+  theo.approval.hsy zarinah.approval.hsy --finalizer zarinah \
+  --out embassy-knows-george.hsy
+
+./target/debug/hearsay --home .demo/verifier \
+  --config config/local-network.json \
+  --verbose verify attestation embassy-knows-george.hsy
+```
+
+Finalization with one valid approval exits with code `40` and publishes no KERI
+event. Duplicate controller approvals never increase the tally. With both
+approvals, one controller signs the exact candidate event under KERI threshold
+`1`; the proof verifier separately requires both Hearsay signatures, the exact
+proposal and candidate digest, the version-2 controller history, and at least
+two witness receipts. A KERI-valid event with one approval removed from its
+proof is not a valid Hearsay organization action.
+
 Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are
 ignored by Git.

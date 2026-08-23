@@ -9,7 +9,7 @@ use serde_json::Value;
 
 #[test]
 #[ignore = "requires local KERIOX witness and watcher containers"]
-fn signed_consent_adds_controller_without_changing_organization_aid() {
+fn controller_addition_preserves_organization_aid() {
     let config = std::env::var_os("HEARSAY_NETWORK_CONFIG")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("config/local-network.json"));
