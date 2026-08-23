@@ -268,6 +268,20 @@ Add `--json` to any command for one machine-readable JSON document. Generated
 participant state under `.demo/` and the live network configuration are
 ignored by Git.
 
+## Complete demonstration
+
+Run the complete non-interactive story, including infrastructure reset, all
+ten phases, clean-state verification, rotation, the expected one-approval
+failure, and organization revocation:
+
+```bash
+./demo/complete-demo.sh
+```
+
+The script moves any existing `.demo/` into a timestamped, recoverable
+temporary backup before starting; it preserves the Compose project's KERIOX
+volumes. To reset only the participant state, run `./demo/reset-demo.sh`.
+
 Run the unit suite and Docker-backed acceptance tests with:
 
 ```bash
@@ -285,11 +299,20 @@ provided. Seeds are never included in command output, bundles, or fixtures.
 
 The three witnesses are local containers, not independent operators. Their
 receipt threshold improves protocol coverage but does not provide operational
-independence. Additional governance, lifecycle, privacy, and recovery
-limitations are documented as those features are implemented.
+independence.
 
-The initial Embassy KERI group signing threshold is `1`, matching its initial
-Hearsay approval threshold of one controller. When another controller is
-added, Hearsay governance and the KERI event threshold remain separate policy
-layers: generic KERI verification alone does not prove that every Hearsay
-controller approved an organization action.
+The Embassy KERI group signing threshold is `1`. After Zarinah is added,
+Hearsay governance and the KERI event threshold remain separate policy layers:
+generic KERI verification alone does not prove that both Hearsay controllers
+approved an organization action. A controller using raw KERIOX APIs could
+create a KERI-valid event alone; Hearsay rejects such an event unless its proof
+contains both application approvals.
+
+Hearsay has no hosted index or automatic global revocation discovery. A
+verifier reports lifecycle status only from the revocation evidence explicitly
+supplied to it. `knows` is an issuer's assertion, not proof that the assertion
+is objectively true, proof of legal identity, or proof of unique humanity.
+
+Proof bundles disclose their records and participating AIDs to recipients; the
+MVP has no privacy layer. Pre-rotation is implemented, but encrypted backups,
+secure custody, and disaster recovery are not production designs.

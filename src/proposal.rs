@@ -298,8 +298,12 @@ pub fn propose_revocation(
     let proposal_said = proposal.said().to_string();
     let revocation_said = revocation.said().to_string();
     let candidate_digest = candidate.digest.to_string();
+    let proposer_aid = proposer.metadata.aid.to_str();
     let mut builder = BundleBuilder::new("organization-action-proposal", &proposal_said);
     for (path, bytes) in target_bundle.files() {
+        if path == format!("keri/events/{proposer_aid}.cesr") {
+            continue;
+        }
         builder = builder.add(path, bytes.to_vec())?;
     }
     builder = builder
@@ -322,6 +326,10 @@ pub fn propose_revocation(
         .add(
             format!("keri/candidates/{candidate_digest}.prior.cesr"),
             candidate.organization_kel,
+        )?
+        .add(
+            format!("keri/events/{proposer_aid}.cesr"),
+            candidate.participant_kel,
         )?;
     builder.write(output)?;
     home.save_record(&revocation_said, &revocation.canonical_json()?)?;

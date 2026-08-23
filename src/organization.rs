@@ -618,7 +618,8 @@ pub(crate) fn verify_controller_set_bundle(
         ));
     }
 
-    let founder_keys = keriox::current_public_keys_from(&controller, invitation.inviter.clone())?;
+    let founder_key =
+        keriox::establishment_key_from(&controller, &invitation_envelope.establishment)?;
     let controller_key =
         keriox::establishment_key_from(&controller, &acceptance_envelope.establishment)?;
     let rotation = keriox::inspect_group_rotation_from(
@@ -627,10 +628,7 @@ pub(crate) fn verify_controller_set_bundle(
         current.effective_group_event.sequence,
         &current.effective_group_event.event_digest,
     )?;
-    if founder_keys.len() != 1
-        || rotation.public_keys != [founder_keys[0].clone(), controller_key]
-        || rotation.signature_threshold != 1
-    {
+    if rotation.public_keys != [founder_key, controller_key] || rotation.signature_threshold != 1 {
         return Err(OrganizationError::Verification(
             "effective group rotation does not match the authoritative controller key map and KERIOX threshold 1"
                 .to_owned(),
