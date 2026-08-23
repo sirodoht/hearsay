@@ -9,4 +9,7 @@ project_dir="$(cd "$script_dir/.." && pwd)"
 
 cd "$project_dir"
 HEARSAY_NETWORK_CONFIG="$project_dir/config/local-network.json" \
-  cargo test --test infrastructure_smoke -- --ignored --nocapture
+  cargo test \
+    --test infrastructure_smoke \
+    --test identity_inception \
+    -- --ignored --nocapture
