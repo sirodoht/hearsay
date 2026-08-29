@@ -6,8 +6,8 @@
   11 and 12, `docs/proposals/002-unified-ledger.md` sections 4, 6, 7 and 8,
   `docs/proposals/003-wallet-ux-dns-and-trust-graph.md` section 6,
   `contracts/README.md`, `contracts/http/`, `contracts/cli/`, `test-vectors/`,
-  and the test binaries of `mabel-core`, `mabel-net`, `mabel-node`,
-  `mabel-cli` and `ui`.
+  and the test binaries of `hearsay-core`, `hearsay-net`, `hearsay-node`,
+  `hearsay-cli` and `ui`.
 
 ## Findings
 
@@ -31,7 +31,7 @@ ticket cut" and its boxes stay unticked.
 | 006 file artifacts and fork records | 6 | 6 | 0 | 0 |
 | 007 node home and storage | 7 | 7 | 0 | 0 |
 | 008 CLI local commands | 5 | 5 | 0 | 0 |
-| 009 mabel-net sync protocol | 5 | 5 | 0 | 0 |
+| 009 hearsay-net sync protocol | 5 | 5 | 0 | 0 |
 | 010 witness runtime | 8 | 8 | 0 | 0 |
 | 011 wallet sync and verify | 7 | 7 | 0 | 0 |
 | 012 HTTP API and loopback rules | 6 | 4 | 2 | 0 |
@@ -51,11 +51,11 @@ ticket cut" and its boxes stay unticked.
 
 Run twice: once on the committed tree at `8399dda`, the baseline for the
 per-ticket walk, and once at the end on the working tree while a concurrent fix
-agent was editing `mabel-core` and `mabel-net`.
+agent was editing `hearsay-core` and `hearsay-net`.
 
 | Gate | On `8399dda` | On the working tree, retry | Wall time |
 |---|---|---|---|
-| `cargo fmt --all -- --check` | pass, no diff | **fail**, 3 diffs in `crates/mabel-core/src/fold.rs` at 2389, 2425, 2432 | 0s |
+| `cargo fmt --all -- --check` | pass, no diff | **fail**, 3 diffs in `crates/hearsay-core/src/fold.rs` at 2389, 2425, 2432 | 0s |
 | `cargo clippy --workspace --all-targets -- -D warnings` | pass, 0 warnings | pass, 0 warnings | 4s |
 | `cargo test --workspace` | pass, 412 passed, 0 failed, 1 ignored | pass, 416 passed, 0 failed | 15s / 24s |
 | `npm test` (ui) | pass, 7 files, 44 tests | pass, 7 files, 44 tests | 4s |
@@ -67,12 +67,12 @@ above rebuilt only the crates the fix agent touched.
 
 The fmt failure is the fix agent's unformatted in-flight edit, not a property of
 the committed tree: the first attempt also hit a failing
-`no_rejection_file_is_stale` (`crates/mabel-core/tests/rejections.rs:2062`)
+`no_rejection_file_is_stale` (`crates/hearsay-core/tests/rejections.rs:2062`)
 against a half-written vector set, and the retry a minute later passed it. The
 test count rose from 412 to 416 because that agent added
 `an_acceptance_demoting_the_last_controller_is_rejected`,
 `a_controller_may_be_demoted_once_another_controller_exists` and
-`the_raw_root_is_never_demoted` to `crates/mabel-core/src/fold.rs`. Those are
+`the_raw_root_is_never_demoted` to `crates/hearsay-core/src/fold.rs`. Those are
 demotion tests and do not touch either 005 failure below, which were re-checked
 against the edited tree and still hold.
 
@@ -82,44 +82,44 @@ which runs as a child process of `a_killed_append_leaves_a_shorter_valid_ledger`
 ### Failures
 
 **001 criterion 6, root `README.md` contains both sentences verbatim.**
-`README.md` is 7 bytes, `# mabel`, unchanged since the initial commit `530aef4`.
+`README.md` is 7 bytes, `# hearsay`, unchanged since the initial commit `530aef4`.
 Neither the "Verified means" sentence of proposal 001 section 1 line 47 nor the
 flag L sentence of section 6 line 500 is present. The verified-means sentence
 does exist in verifier output, at
-`crates/mabel-node/src/api/documents.rs:31`.
+`crates/hearsay-node/src/api/documents.rs:31`.
 
 **005 criterion 3, a promoted `CONTROLLER` signs an event that folds.**
 The composite is split and the promote-then-sign link is untested.
 `fold::tests::a_raw_rooted_ledger_delegates_signing_to_a_second_controller`
-(`crates/mabel-core/src/fold.rs:1781`) invites as `CONTROLLER` and signs, with
+(`crates/hearsay-core/src/fold.rs:1781`) invites as `CONTROLLER` and signs, with
 no promotion.
 `fold::tests::a_member_is_promoted_by_a_second_invitation_carrying_the_same_key`
 (`fold.rs:1882`) promotes but asserts only `principal().role` and
 `invitations().len()`; the promoted key never signs. The CLI twin
-(`crates/mabel-cli/tests/membership.rs:449`) stops at `membership list`.
+(`crates/hearsay-cli/tests/membership.rs:449`) stops at `membership list`.
 
 **005 criterion 6, an outer acceptance event signed by a non-controller.**
 Five of the six listed cases have tests; this one has none. Every `admit(...)`
-call site in `crates/mabel-core/src/fold.rs` (lines 1803, 1858, 1894, 1902,
+call site in `crates/hearsay-core/src/fold.rs` (lines 1803, 1858, 1894, 1902,
 1935, 2005, 2012, 2120, 2156, 2188, 2235, 2267, 2313, 2347, 2541) passes
 `&secret(1)`, the root controller, as the outer signer. No rejection vector
 covers it either.
 
 **012 criterion 3, the membership routes answer 501 with `code: 70`.**
-They answer 200. `crates/mabel-node/src/api/wallet.rs:33-48` registers working
+They answer 200. `crates/hearsay-node/src/api/wallet.rs:33-48` registers working
 handlers and `the_membership_routes_spell_memberships_and_answer_the_frozen_documents`
-(`crates/mabel-node/src/api/tests.rs:1014`) asserts `StatusCode::OK`. Ticket 021
+(`crates/hearsay-node/src/api/tests.rs:1014`) asserts `StatusCode::OK`. Ticket 021
 superseded this criterion but nobody amended the ticket text, so as written it
 is false.
 
 **012 criterion 4, `--ui-dir` serves the bundle from disk.**
-No such flag exists. `mabel wallet serve` takes only `--http`, `--iroh-port`
-and `--peer` (`crates/mabel-cli/src/cli.rs:372-385`), `mabel witness run` the
-same (`:292-302`), and `crates/mabel-cli/src/commands/wallet_serve.rs:55-60`
+No such flag exists. `hearsay wallet serve` takes only `--http`, `--iroh-port`
+and `--peer` (`crates/hearsay-cli/src/cli.rs:372-385`), `hearsay witness run` the
+same (`:292-302`), and `crates/hearsay-cli/src/commands/wallet_serve.rs:55-60`
 leaves `WalletOptions.ui` at its default. The library half exists and is unused:
-`UiSource::from_option` at `crates/mabel-node/src/api/ui.rs:43-47`. The
+`UiSource::from_option` at `crates/hearsay-node/src/api/ui.rs:43-47`. The
 default-`127.0.0.1`-and-warn half of the criterion passes
-(`crates/mabel-node/src/api/bind.rs:16-17`, `:35-42`).
+(`crates/hearsay-node/src/api/bind.rs:16-17`, `:35-42`).
 
 **013 criterion 2, client types derived from `contracts/http/`, a fixture
 parses with no missing or extra key.** `interface Identity`
@@ -143,7 +143,7 @@ and via `--ui-dir`.** Build, typecheck and lint pass. The serving half is
 unsatisfiable for the same reason as 012 criterion 4, and no test serves the
 bundle through `wallet serve` at all: the only UI-serving test,
 `the_ui_bundle_serves_outside_api_and_never_inside_it`
-(`crates/mabel-node/src/api/tests.rs:1102-1126`), builds a `UiSource::Directory`
+(`crates/hearsay-node/src/api/tests.rs:1102-1126`), builds a `UiSource::Directory`
 from a tempdir against a bare `wallet_router`.
 
 **015 criterion 3, each wallet's `peers.json` contains the witness's ticket
@@ -154,15 +154,15 @@ deviation without the ticket carrying a Deviations section.
 
 **017 criterion 2, the script uses only the CLI surface of section 9.**
 Phase 11 leaves it: `demo/run-demo.sh:273-274` calls
-`curl -fsS http://127.0.0.1:9080/api/ledgers` and pipes it through `jq`
+`curl -fsS http://127.0.0.1:9180/api/ledgers` and pipes it through `jq`
 (`:277`), which is the section 10 HTTP debug API. Phases 1 to 10 do use the CLI
 and the seeded ticket (`:120-127`).
 
-**020 criterion 2, every `mabel` command that takes `--json` has a fixture.**
-`--json` is a global flag (`crates/mabel-cli/src/cli.rs:26`), so all 21
+**020 criterion 2, every `hearsay` command that takes `--json` has a fixture.**
+`--json` is a global flag (`crates/hearsay-cli/src/cli.rs:26`), so all 21
 subcommands take it, and `contracts/cli/` holds 6 command fixtures. Commands
 with a documented `--json` document and no fixture: `trust revoke`
-(`crates/mabel-cli/src/documents.rs:78`), `trust list` (`:103`), `witness add`
+(`crates/hearsay-cli/src/documents.rs:78`), `trust list` (`:103`), `witness add`
 (`:116`), `sync fetch` (`:155`), `node id` (`:177`), `identity export`
 (`:314`), `membership invite` (`:334`), `membership accept` (`:395`),
 `membership admit` (`:408`), plus `identity show`, `identity rotate`,
@@ -215,37 +215,37 @@ ticket 019, which proposal 003 supersedes, so it is inherited by ticket 027.
   encodes the pre-proposal-002 contract. The contracts themselves are current,
   `contracts/http/witness-get-ledger-events.json:23` spells `inception`, and
   `contracts/README.md:206-218` freezes the seven `payload_kind` values.
-- **One intermittent test failure.** On one run of `cargo test -p mabel-node`,
+- **One intermittent test failure.** On one run of `cargo test -p hearsay-node`,
   `a_source_holding_a_strict_prefix_loses_without_an_equivocation_report`
-  panicked at `crates/mabel-node/tests/wallet.rs:496` with "the longer candidate
+  panicked at `crates/hearsay-node/tests/wallet.rs:496` with "the longer candidate
   wins / left: 1 / right: 2". An identical rerun passed. Not covered by any
   criterion.
 - **Stale references to deleted files.** `contracts/http/PENDING-membership.md`
-  is gone, but `crates/mabel-cli/src/documents.rs:15`,
-  `crates/mabel-cli/tests/membership.rs:6` and
+  is gone, but `crates/hearsay-cli/src/documents.rs:15`,
+  `crates/hearsay-cli/tests/membership.rs:6` and
   `ui/src/routes/wallet/PrincipalsPanel.tsx:5` still cite it in comments.
 
 ### Weak spots that stop short of failing
 
 - **008 criterion 4**: the exit-0 case is asserted only in `--json` mode
-  (`crates/mabel-cli/tests/cli.rs:230`, `:242`); no test runs `identity list` in
+  (`crates/hearsay-cli/tests/cli.rs:230`, `:242`); no test runs `identity list` in
   text mode. Every error code does assert its text prefix.
 - **009 criterion 5**: the frame cap is tested only from above
-  (`crates/mabel-net/tests/protocol.rs:447`). The single-event cap (`:456`) and
+  (`crates/hearsay-net/tests/protocol.rs:447`). The single-event cap (`:456`) and
   the push count cap (`:476`) each test both sides.
 - **006 criterion 4**: `validate_fork_record` is genuinely the single
   implementation, called by the witness at
-  `crates/mabel-node/src/witness/storage.rs:701`, but no reader calls it today,
+  `crates/hearsay-node/src/witness/storage.rs:701`, but no reader calls it today,
   so the "and readers" half is unexercised.
 - **005 criterion 5**: `Reason::PrincipalKeyMismatch` is unreachable in practice
   and appears only in `violation_codes_are_stable`; the test comment at
-  `crates/mabel-core/src/fold.rs:1921-1925` says so. The stated rejection is
+  `crates/hearsay-core/src/fold.rs:1921-1925` says so. The stated rejection is
   still asserted, by `inception_key_mismatch`.
 - **004's wording predates proposal 002**: it names `PersonInception`,
   `OrgRemoval` and "payload wrong for the ledger kind". Each criterion was
   judged by its substance under the unified model, where declared kind gates
   nothing (`fold::tests::declared_kind_gates_no_payload`) and the surviving rule
-  is the position rule (`check_position`, `crates/mabel-core/src/fold.rs:805`).
+  is the position rule (`check_position`, `crates/hearsay-core/src/fold.rs:805`).
 
 ## Recommendations
 
@@ -258,7 +258,7 @@ ticket 019, which proposal 003 supersedes, so it is inherited by ticket 027.
 3. Fold 013 criterion 2 and 021 criterion 6 into ticket 027 with 019's, and add
    the missing-or-extra-key parse test there so the UI cannot drift from the
    frozen fixtures again.
-4. Add the two missing `mabel-core` tests for 005: a promoted controller signing
+4. Add the two missing `hearsay-core` tests for 005: a promoted controller signing
    an event, and a `MembershipAcceptance` outer event signed by a
    non-controller.
 5. Decide 015 criterion 3 and 017 criterion 2 as amendments or as work: either

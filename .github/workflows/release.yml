@@ -20,7 +20,7 @@ concurrency:
 permissions: {}
 
 env:
-  IMAGE: ghcr.io/geoah/mabel
+  IMAGE: ghcr.io/sirodoht/hearsay
   CARGO_TERM_COLOR: always
   # `ui/` carries playwright as a dev dependency and the release bundle needs
   # no browsers, so `npm ci` must not download them.
@@ -220,8 +220,8 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          cargo build --release --locked --package mabel-cli
-          reported=$(./target/release/mabel --version)
+          cargo build --release --locked --package hearsay-cli
+          reported=$(./target/release/hearsay --version)
           echo "$reported"
           # The tag names the version, so the binary has to report it.
           printf '%s\n' "$reported" | grep -qF " ${VERSION}"
@@ -244,7 +244,7 @@ jobs:
           set -euo pipefail
           umask 077
 
-          keychain="$RUNNER_TEMP/mabel-signing.keychain-db"
+          keychain="$RUNNER_TEMP/hearsay-signing.keychain-db"
           password=$(openssl rand -base64 24)
           printf '%s' "$CERTIFICATE" | base64 --decode \
             > "$RUNNER_TEMP/certificate.p12"
@@ -265,8 +265,8 @@ jobs:
           rm -f "$RUNNER_TEMP/certificate.p12"
 
           codesign --force --options runtime --timestamp \
-            --sign "$SIGNING_IDENTITY" target/release/mabel
-          codesign --verify --strict --verbose=2 target/release/mabel
+            --sign "$SIGNING_IDENTITY" target/release/hearsay
+          codesign --verify --strict --verbose=2 target/release/hearsay
 
       - name: Notarize the macOS binary
         # notarytool takes a zip, a dmg or a pkg, so the signed binary is
@@ -299,10 +299,10 @@ jobs:
 
           # ditto zips a directory, so the binary is copied into one first.
           src="$RUNNER_TEMP/notarize-src"
-          zip="$RUNNER_TEMP/mabel-notarize.zip"
+          zip="$RUNNER_TEMP/hearsay-notarize.zip"
           rm -rf "$src"
           mkdir -p "$src"
-          cp target/release/mabel "$src/mabel"
+          cp target/release/hearsay "$src/hearsay"
           ditto -c -k --sequesterRsrc "$src" "$zip"
 
           xcrun notarytool submit "$zip" \
@@ -322,8 +322,8 @@ jobs:
           rm -rf "$RUNNER_TEMP/notarize-src"
           rm -f "$RUNNER_TEMP/certificate.p12" \
             "$RUNNER_TEMP/apple-api-key.p8" \
-            "$RUNNER_TEMP/mabel-notarize.zip"
-          keychain="$RUNNER_TEMP/mabel-signing.keychain-db"
+            "$RUNNER_TEMP/hearsay-notarize.zip"
+          keychain="$RUNNER_TEMP/hearsay-signing.keychain-db"
           if [ -f "$keychain" ]; then
             security delete-keychain "$keychain" || true
           fi
@@ -334,9 +334,9 @@ jobs:
           ASSET: ${{ matrix.asset }}
         run: |
           set -euo pipefail
-          stem="mabel-${VERSION}-${ASSET}"
+          stem="hearsay-${VERSION}-${ASSET}"
           mkdir -p "dist/${stem}"
-          cp target/release/mabel "dist/${stem}/"
+          cp target/release/hearsay "dist/${stem}/"
           cp README.md "dist/${stem}/"
           # LICENSE landed after this workflow did, so the copy stays guarded.
           if [ -f LICENSE ]; then
@@ -399,7 +399,7 @@ jobs:
           retention-days: 7
 
   # The image builds the UI in its own stage, so this job needs no node setup.
-  # protoc comes from protoc-bin-vendored in mabel-proto's build.rs, so there is
+  # protoc comes from protoc-bin-vendored in hearsay-proto's build.rs, so there is
   # no system protoc to install here or in the binary jobs.
   # One leg per platform, each on its native runner: a Rust release build
   # under qemu costs 20 to 40 extra minutes, and the arm64 runners are free

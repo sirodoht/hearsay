@@ -1,9 +1,9 @@
 {
-  "command": "mabel membership remove --ledger alice --by alice --member jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+  "command": "hearsay membership remove --ledger alice --by alice --member jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
   "cases": [
     {
       "case": "principal-removed",
-      "command": "mabel membership remove --ledger alice --by alice --member jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay membership remove --ledger alice --by alice --member jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 0,
       "document": {
         "ok": true,

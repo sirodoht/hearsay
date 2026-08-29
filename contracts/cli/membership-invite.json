@@ -1,9 +1,9 @@
 {
-  "command": "mabel membership invite --ledger alice --by alice --invitee bob.descriptor --role controller --out bob.invitation --json",
+  "command": "hearsay membership invite --ledger alice --by alice --invitee bob.descriptor --role controller --out bob.invitation --json",
   "cases": [
     {
       "case": "controller-invited",
-      "command": "mabel membership invite --ledger alice --by alice --invitee bob.descriptor --role controller --out bob.invitation --json",
+      "command": "hearsay membership invite --ledger alice --by alice --invitee bob.descriptor --role controller --out bob.invitation --json",
       "exit_code": 0,
       "document": {
         "ok": true,

@@ -7,15 +7,15 @@
 
 Every node serves one router from one store: `api::wallet` and `api::witness`
 merge, the two runtimes merge, `WalletReadStore` is deleted, `WitnessStorage`
-becomes `node::LedgerStorage`, and `mabel serve` replaces the two serve commands
+becomes `node::LedgerStorage`, and `hearsay serve` replaces the two serve commands
 (proposal 006 section 8).
 
 ## Scope
 
-- `crates/mabel-node/src/api/wallet.rs` and `api/witness.rs` merge into one
+- `crates/hearsay-node/src/api/wallet.rs` and `api/witness.rs` merge into one
   router. `NodeRole` stops being read and `role` leaves `GET /api/node`, which
   reports `identity_count` and `witness_for` instead.
-- `crates/mabel-node/src/witness/storage.rs` becomes `node::LedgerStorage`,
+- `crates/hearsay-node/src/witness/storage.rs` becomes `node::LedgerStorage`,
   keeping the admission rule ticket 034 installed, and `wallet/store.rs` is
   deleted. `WitnessCaps` becomes `StorageCaps` and applies everywhere, so the
   10000-ledger cap and `storage_capacity` now bound a wallet. The startup index
@@ -33,7 +33,7 @@ becomes `node::LedgerStorage`, and `mabel serve` replaces the two serve commands
   proxying `List`, keeping `witness_unreachable` and its 502 with `details`
   naming the identity and every endpoint tried.
 - `List` narrows to the ledgers this home signs for plus, when `witness_for` is
-  non-empty, the ledgers it admitted as a witness. `mabel-net`'s `server.rs`
+  non-empty, the ledgers it admitted as a witness. `hearsay-net`'s `server.rs`
   takes this as a `Store` contract and `sync.proto` gains the comment on
   `ListReq` recording it.
 - Value-surface refusals of section 8: `unresolvable_witness` for an id this
@@ -44,7 +44,7 @@ becomes `node::LedgerStorage`, and `mabel serve` replaces the two serve commands
   `no_local_signer`, `unknown_ledger` keeps its meaning, and `ledger_not_held`
   dies with the witness routes. Nothing gates a route: a home with no identities
   answers `{"ok": true, "identities": []}`.
-- `mabel serve`, with `wallet serve` and `witness run` as hidden undocumented
+- `hearsay serve`, with `wallet serve` and `witness run` as hidden undocumented
   aliases. `role` in `node.json` stays recognised, is read by nothing, and is
   logged once at startup with the file, the key and the fix.
 
@@ -59,8 +59,8 @@ becomes `node::LedgerStorage`, and `mabel serve` replaces the two serve commands
       `List`.
 - [ ] An existing `node.json` carrying `role` loads and logs once.
 - [ ] tests: push and fetch across a two-node topology, before any fixture is
-      touched, in `crates/mabel-node/tests/wallet.rs` and
-      `crates/mabel-cli/tests/sync.rs`.
+      touched, in `crates/hearsay-node/tests/wallet.rs` and
+      `crates/hearsay-cli/tests/sync.rs`.
 - [ ] tests: paging on `GET /api/identities/known` at the default, at the
       maximum and over it; `GET /api/forks` answering on a home with no
       `witness_for`; a client sending an endpoint id to `/holdings` getting 404.

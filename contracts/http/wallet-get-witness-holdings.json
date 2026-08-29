@@ -71,7 +71,7 @@
       "body": {
         "ok": false,
         "code": 30,
-        "message": "Network error: no endpoint answering for mabel://ovfp3btcnjyhwmyw3ldk3wmt2ppb5w5c5adyzcavswmyq7xkg7fq served its ledger list",
+        "message": "Network error: no endpoint answering for hearsay://ovfp3btcnjyhwmyw3ldk3wmt2ppb5w5c5adyzcavswmyq7xkg7fq served its ledger list",
         "details": {
           "reason": "witness_unreachable",
           "identity_id": "ovfp3btcnjyhwmyw3ldk3wmt2ppb5w5c5adyzcavswmyq7xkg7fq",

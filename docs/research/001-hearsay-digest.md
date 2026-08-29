@@ -1,13 +1,14 @@
-# Hearsay digest for mabel
+# Original Hearsay prototype digest for current Hearsay
 
 Source: `/tmp/hearsay` (README.md, docs/hearsay_mvp_implementation_specification.md
-v1.1, ~7000 lines of Rust in src/, 7 integration tests). Mabel drops KERI/keriox
-for its own hash-chained signed ledger plus Iroh, so this digest separates what
-hearsay proves from how keriox happened to prove it.
+v1.1, ~7000 lines of Rust in src/, 7 integration tests). Current Hearsay drops
+KERI/keriox for its own hash-chained signed ledger plus Iroh, so this digest
+separates what the original prototype proves from how keriox happened to prove
+it.
 
 ## 1. Premise and user stories
 
-Hearsay is a local Rust CLI that proves one narrow claim end to end: a person or
+The original Hearsay prototype is a local Rust CLI that proves one narrow claim end to end: a person or
 an organization can make a signed, anchored, independently verifiable statement
 that it personally knows another person, and a stranger with an empty state
 directory can check that statement without trusting any server.
@@ -64,7 +65,7 @@ Transferable identifiers commit at inception to a digest of the next public key
 The identifier never changes across rotations, which is what lets an old
 attestation stay valid afterwards.
 
-Organizations are KERI group identifiers with the same shape. Hearsay hit a
+Organizations are KERI group identifiers with the same shape. The original prototype hit a
 collision here: a one-participant group with the same keys, thresholds and
 witnesses as its founder serializes to the founder's exact inception event and
 derives the same prefix. The workaround in
@@ -243,12 +244,12 @@ and loading refuses group- or world-readable key files unless
 temp directory and renames into place; rotation writes a journal first and
 completes on rerun if it crashed mid-way.
 
-## 4. Hearsay to mabel mapping
+## 4. Original prototype to current Hearsay mapping
 
-| Hearsay concept | Mabel |
+| Original prototype concept | Hearsay |
 |---|---|
 | KERI AID (self-addressing prefix from inception) | Keep the shape: identity id is the digest of the inception event of its own ledger. Own derivation, no CESR. |
-| KEL | Keep as mabel's hash-chained signed ledger, one per identity. |
+| KEL | Keep as hearsay's hash-chained signed ledger, one per identity. |
 | Establishment vs interaction events | Simplify. Inception is the only establishment event in scope; everything else (witness config, trust, membership) is an ordinary chained event. Keep the distinction in the type system so rotation can be added later. |
 | Pre-rotation (next-key digest commitment) | Keep the commitment in inception (the reserve key). Drop rotation itself. |
 | Rotation, rotation journal, atomic seed promotion | Drop for the POC. Keep the journal idea in mind if rotation lands. |
@@ -271,7 +272,7 @@ completes on rerun if it crashed mid-way.
 | Exit code 40 (pending approvals) | Drop with proposals; keep the rest of the code table. |
 | Challenge/response bundles | Drop. See flag L. |
 | Contact bundle (`.hsy` ZIP with KEL and endpoints) | Replace with ledger sync over Iroh. Keep the concept of a shareable identity descriptor: id plus replica NodeIds. |
-| Proof bundles (per-claim ZIP with hashed manifest) | Optional. If mabel keeps any file export, keep the bundle reader's hardening verbatim. |
+| Proof bundles (per-claim ZIP with hashed manifest) | Optional. If Hearsay keeps any file export, keep the bundle reader's hardening verbatim. |
 | Fresh-verifier-from-empty-home test | Keep. It is the best single acceptance test in the project. |
 | Alias never signed, identifier authoritative | Keep verbatim. |
 | Plaintext seeds, 0700/0600, refuse insecure perms, exit 60 | Keep verbatim. |
@@ -280,29 +281,29 @@ completes on rerun if it crashed mid-way.
 
 ### Flags: things the decisions above would silently lose
 
-**W. Equivocation and duplicity detection.** Hearsay's only defense against an
+**W. Equivocation and duplicity detection.** The original prototype's only defense against an
 issuer publishing two different events at the same sequence number is the witness
 receipt tally: witnesses apply KERI first-seen semantics, and a verifier requires
-two independent receipts. Mabel's passive replicas produce no receipts and sign
+two independent receipts. Hearsay's passive replicas produce no receipts and sign
 nothing, so nothing stops A from serving fork X to one peer and fork Y to
 another, and nothing lets a verifier detect it. Options short of receipts: have
 replicas record and expose first-seen ordering, have peers gossip observed heads,
 or accept the gap and document it. Do not let it disappear silently. Note that
-hearsay's own KEL import does catch duplicate sequence numbers within a single
+the original prototype's own KEL import does catch duplicate sequence numbers within a single
 supplied log (`src/attestation.rs:import_kel`, `src/keriox.rs:merge_and_verify_kel_into`),
-which mabel should keep as the cheap half of the defense.
+which hearsay should keep as the cheap half of the defense.
 
-**A. Anchoring versus inlining.** Hearsay deliberately splits the record (canonical
+**A. Anchoring versus inlining.** The original prototype deliberately splits the record (canonical
 JSON, self-addressed, portable) from the anchor (a ledger event carrying only the
 digest). That split is what lets Theo hand someone a single `knows` record plus a
 slice of KEL without exposing the rest of his log, and it is what makes the record
-bytes stable independently of ledger framing. If mabel inlines payloads into
-events, decide explicitly what replaces that: how does a verifier check one
+bytes stable independently of ledger framing. If hearsay inlines payloads into
+events, Hearsay must decide explicitly what replaces that: how does a verifier check one
 attestation without receiving the issuer's entire trust graph, and is partial
 disclosure a goal at all?
 
 **P. Exact-payload approval binding.** Even with single-controller signing, keep
-the mechanism, not just the policy. Hearsay's approvals sign the digest of the
+the mechanism, not just the policy. The original prototype's approvals sign the digest of the
 exact bytes to be published, so a proposal cannot be mutated between approval and
 execution. With one controller the window shrinks but does not close: the org
 event a controller signs must be byte-identical to the org event that lands in
@@ -310,20 +311,20 @@ the ledger, and the signature must cover the event, not a summary of it.
 
 **L. Liveness proof of the subject.** Challenge-response is how Theo confirmed
 that George actually controls the identifier before attesting about it. Dropping
-it means a mabel trust attestation names an identifier its issuer may never have
+it means a hearsay trust attestation names an identifier its issuer may never have
 seen anyone use. The demo narrative depends on this step (phase E). Consider at
 minimum documenting that the issuer is responsible for out-of-band confirmation,
 or keep a one-command signed-nonce check as it is cheap.
 
-**R. Revocation completeness.** Hearsay refuses to claim an attestation is
-unrevoked because it has no complete index. Mabel replicating whole ledgers can do
+**R. Revocation completeness.** The original prototype refuses to claim an attestation is
+unrevoked because it has no complete index. Hearsay replicating whole ledgers can do
 better, but only if a verifier can tell it holds A's ledger up to A's current
 head. That needs a defined head concept and a rule for what "complete enough"
-means. Otherwise mabel inherits the same hedge while looking like it does not.
+means. Otherwise hearsay inherits the same hedge while looking like it does not.
 
 **D. Discovery.** Trust attestations live only in the issuer's ledger, so "who
-trusts B" requires enumerating ledgers. Hearsay had the same hole and named it.
-Decide whether mabel answers it (a replica index, a query over Iroh) or names it.
+trusts B" requires enumerating ledgers. The original prototype had the same hole and named it.
+Decide whether Hearsay answers it (a replica index, a query over Iroh) or names it.
 
 ## 5. Pitfalls to carry over
 
@@ -340,36 +341,36 @@ Decide whether mabel answers it (a replica index, a query over Iroh) or names it
    different bytes than the ones a lenient parser accepts.
 
 3. **Signatures must cover exact bytes, and the envelope must carry the key
-   state.** Hearsay's envelopes name the establishment event seal used to sign, so
+   state.** The original prototype's envelopes name the establishment event seal used to sign, so
    the verifier resolves the exact historical key rather than the current one.
-   This is what keeps Theo's old attestation valid after his rotation. Mabel needs
+   This is what keeps Theo's old attestation valid after his rotation. Hearsay needs
    the same even with rotation out of scope: an event must be verified against the
    key that was active at that point in the chain, not against whatever key the
    ledger head shows.
 
 4. **Replay and single-use.** An acceptance must not be reusable for another
-   organization, another invitation, or a second time. Hearsay binds organization,
+   organization, another invitation, or a second time. The original prototype binds organization,
    invitation SAID, invitee identifier and invitee key state into the acceptance,
    and additionally keeps a used-acceptance marker file. The marker is a local
-   hack; mabel gets the durable version for free by recording the acceptance in the
+   hack; Hearsay gets the durable version for free by recording the acceptance in the
    org ledger and rejecting a second one, but must actually implement that check.
-   Also reject stale references: hearsay's exit code 50 covers "the controller set
+   Also reject stale references: the original prototype's exit code 50 covers "the controller set
    moved under you".
 
 5. **Verification from scratch is a separate code path and must be tested as
    one.** Anything that reads local state during verification is a bug that hides
-   until someone else runs the check. Hearsay builds a throwaway store in a temp
+   until someone else runs the check. The original prototype builds a throwaway store in a temp
    directory, imports only what the proof carries, and the demo wipes the verifier
    home before every check. Keep both the temp-store discipline and the wiped-home
    test.
 
 6. **Identifier derivation collisions.** Two inception events with the same
-   content derive the same identifier. Hearsay hit this with a one-member group
-   versus its founder and worked around it by permuting witness order. Mabel must
+   content derive the same identifier. The original prototype hit this with a one-member group
+   versus its founder and worked around it by permuting witness order. Hearsay must
    ensure a person inception and an org inception cannot produce identical bytes,
    ideally by an explicit type field rather than an accident of ordering.
 
-7. **Bundle and input hardening.** If any file format survives into mabel, keep
+7. **Bundle and input hardening.** If any file format survives into Hearsay, keep
    the checks: no absolute paths, no `..`, no duplicate entries, no unlisted
    files, per-file hashes, no nested archives, and hard caps on file count and
    uncompressed size. The same caps apply to anything arriving over Iroh: a peer
@@ -377,6 +378,6 @@ Decide whether mabel answers it (a replica index, a query over Iroh) or names it
 
 8. **Say what you verified, not that it is true.** `knows` proves who made a
    statement, not that the statement is correct, and it is not proof of legal
-   identity or unique humanity. Hearsay puts this in the verifier output, the
-   README and the spec. Mabel's trust attestations need the same sentence in the
+   identity or unique humanity. The original prototype puts this in the verifier output, the
+   README and the spec. Hearsay's trust attestations need the same sentence in the
    same three places.

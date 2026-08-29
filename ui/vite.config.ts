@@ -24,8 +24,8 @@ export default defineConfig({
     // Reachable over tailscale serve, which proxies with a .ts.net Host header.
     allowedHosts: [".ts.net"],
     // The UI calls /api on its own origin, and in dev its origin is this server,
-    // so /api goes to the node a developer is running. MABEL_API moves it.
-    proxy: { "/api": process.env.MABEL_API ?? "http://127.0.0.1:9080" },
+    // so /api goes to the node a developer is running. HEARSAY_API moves it.
+    proxy: { "/api": process.env.HEARSAY_API ?? "http://127.0.0.1:9180" },
     // contracts/ lives outside the Vite root, and the harness reads the frozen
     // documents from it.
     fs: { allow: [src, contracts, fileURLToPath(new URL(".", import.meta.url))] },

@@ -5,7 +5,7 @@
 
 ## Goal
 
-`mabel graph sync` crawls trust attestations breadth-first from every local
+`hearsay graph sync` crawls trust attestations breadth-first from every local
 identity, verifies each ledger in memory, and writes a generation the lookup
 route reads, per proposal 003 section 3.
 
@@ -29,8 +29,8 @@ route reads, per proposal 003 section 3.
 - Reverse edges computed by scanning the generation at load and always returned
   as `{best_effort: true, entries: [...]}`.
 - Node and graph staleness at 24 hours, and the graph service trait in
-  `crates/mabel-node/src/api/` that tickets 026 and 029 read through.
-- CLI `mabel graph sync`. The HTTP routes are ticket 026.
+  `crates/hearsay-node/src/api/` that tickets 026 and 029 read through.
+- CLI `hearsay graph sync`. The HTTP routes are ticket 026.
 
 ## Acceptance criteria
 

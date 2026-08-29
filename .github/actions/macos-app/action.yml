@@ -111,7 +111,7 @@ runs:
         cache-dependency-path: ui/package-lock.json
 
     - name: Build the UI bundle
-      # mabel-node compiles ui/dist into the binary, so this has to run before
+      # hearsay-node compiles ui/dist into the binary, so this has to run before
       # any cargo build. A checkout without it would produce an app that
       # answers ui_not_built.
       shell: bash
@@ -306,7 +306,7 @@ runs:
         test -f "$dmg"
 
         mkdir -p "$STAGING"
-        stem="mabel-app-${VERSION}-macos"
+        stem="hearsay-app-${VERSION}-macos"
         cp "$dmg" "${STAGING}/${stem}.dmg"
         # ditto, not zip: a zip drops the executable bit and the extended
         # attribute that holds a stapled notarization ticket, which would

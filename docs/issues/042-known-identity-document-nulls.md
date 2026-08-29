@@ -28,14 +28,14 @@ serialize as `null` at all.
 What is real is the verdict:
 
 - `Verification::unchecked` spelled "this node has never looked" as `status:
-  "unverified"`, the word for a lookup that ran and found no `mabel=` record.
+  "unverified"`, the word for a lookup that ran and found no `hearsay=` record.
   `KnownIdentity` and `ResolvedIdentity` carry the status string and no
   timestamp, so in a list the two states were one word.
 - That same constructor set `stale: true`, and `NodeApiService::identity`
   re-checks a stale verdict in the background. So the first read of any
   stranger's identity sent a DNS query for their handle. Reproduced against a
   live pair: a witness that had never run a check answered `unverified`, then
-  resolved `_mabel.waddles.mabel.reamde.dev` unprompted and cached
+  resolved `_hearsay.waddles.hearsay.reamde.dev` unprompted and cached
   `mismatched`. Decision 018 keeps exposure explicit; this told a stranger's
   zone that somebody here was reading their card.
 

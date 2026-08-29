@@ -5,7 +5,7 @@
 
 ## Goal
 
-`mabel witness run` starts a passive replica that verifies before storing,
+`hearsay witness run` starts a passive replica that verifies before storing,
 enforces the admission rule, applies the push semantics of proposal 001
 section 5, records forks and serves reads.
 
@@ -30,7 +30,7 @@ section 5, records forks and serves reads.
   `storage_cap` per witness (sections 5 and 8).
 - `LedgerSummary` assembly, paging for `List` and `Forks`, and `witness run
   [--http <addr>] [--iroh-port <n>]`; the HTTP surface is ticket 012.
-- The witness read service trait in `crates/mabel-node/src/api/`, implemented
+- The witness read service trait in `crates/hearsay-node/src/api/`, implemented
   over this store so ticket 012 drops its stub: ledger list, ledger detail,
   events with an inclusive `since`, and forks, returning the documents the
   `contracts/http/witness-*.json` fixtures pin.

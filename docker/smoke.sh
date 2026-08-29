@@ -12,9 +12,9 @@
 
 set -euo pipefail
 
-witness_port="${MABEL_WITNESS_PORT:-9080}"
-alice_port="${MABEL_ALICE_PORT:-9081}"
-bob_port="${MABEL_BOB_PORT:-9082}"
+witness_port="${HEARSAY_WITNESS_PORT:-9180}"
+alice_port="${HEARSAY_ALICE_PORT:-9181}"
+bob_port="${HEARSAY_BOB_PORT:-9182}"
 
 step() { printf '\n== %s\n' "$*"; }
 
@@ -78,7 +78,7 @@ done
 
 step "both wallets are configured for the witness identity"
 # The entrypoint read /shared/witness.identity beside /shared/witness.id and ran
-# `mabel witness set-default`, so node.json names the identity and the machine
+# `hearsay witness set-default`, so node.json names the identity and the machine
 # that answers for it (proposal 006 section 5.4).
 for port in "$alice_port" "$bob_port"; do
     row="$(get "$port" /api/witnesses |

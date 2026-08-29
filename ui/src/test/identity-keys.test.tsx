@@ -50,7 +50,7 @@ describe("save your keys", () => {
     const identityId = created.querySelector("[data-value]")?.getAttribute("data-value") ?? "";
     const link = await screen.findByTestId("identity-keys-download");
 
-    expect(link).toHaveAttribute("download", `mabel-keys-${identityId.slice(0, 8)}.txt`);
+    expect(link).toHaveAttribute("download", `hearsay-keys-${identityId.slice(0, 8)}.txt`);
     const file = decodeURIComponent(
       (link.getAttribute("href") ?? "").replace("data:text/plain;charset=utf-8,", ""),
     );

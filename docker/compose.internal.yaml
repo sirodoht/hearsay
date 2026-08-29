@@ -7,5 +7,5 @@
 # Published ports keep working: they are host-to-container forwards, not egress.
 
 networks:
-  mabel:
+  hearsay:
     internal: true

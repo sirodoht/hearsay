@@ -5,7 +5,7 @@
 
 ## Goal
 
-`contracts/` holds the wire contract between the node HTTP APIs, the `mabel
+`contracts/` holds the wire contract between the node HTTP APIs, the `hearsay
 --json` output and the two UI routes, as example documents. UI, CLI and HTTP
 tickets are built against the fixtures instead of against each other, so they
 run in parallel rather than in a chain.
@@ -31,7 +31,7 @@ run in parallel rather than in a chain.
 
 - [x] Every route of proposal 001 section 10 has a fixture, or is listed in
       `PENDING-membership.md` with the reason.
-- [x] Every `mabel` command that takes `--json` has a fixture with one case per
+- [x] Every `hearsay` command that takes `--json` has a fixture with one case per
       outcome worth pinning.
 - [x] One error case per exit code, each with a `details.reason`.
 - [x] Every field name follows decision 012: snake_case, full words, no
@@ -53,6 +53,6 @@ run in parallel rather than in a chain.
    membership routes and the `principals` and `open_invitation_count` fields of
    the identity document, so nothing is left pending for it to list. Criterion
    1 is satisfied by the fixtures, not by the pending list.
-3. `mabel identity rotate` has no `contracts/cli/` file. It exits 70 with the
+3. `hearsay identity rotate` has no `contracts/cli/` file. It exits 70 with the
    error envelope `contracts/cli/errors.json` already pins, so a fixture would
    duplicate that case. Every other `--json` command has one.

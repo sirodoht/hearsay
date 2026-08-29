@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { asApiError } from "@/hooks/useResource";
 import { LINK_MACHINES_PARAM } from "@/routes/identity/IdentityPage";
 
-/** A 52-character lowercase base32 Mabel ID and nothing else. */
+/** A 52-character lowercase base32 Hearsay ID and nothing else. */
 const IDENTITY_ID = /^[a-z2-7]{52}$/i;
 
 /** The three answers that name no identity, which are the three this page draws. */
@@ -23,14 +23,14 @@ type NamelessStatus = Exclude<ResolveStatus, "resolved">;
  */
 const STATUS_SENTENCE: Record<NamelessStatus, string> = {
   no_record: "names no identity",
-  mismatched_records: "answered, and nothing it said is a Mabel ID",
+  mismatched_records: "answered, and nothing it said is a Hearsay ID",
   unreachable: "gave no answer",
 };
 
 /**
  * The one box on the wallet front page, drawn bare under its heading: the page
- * is flat sections, not cards inside cards. A Mabel ID opens its page directly,
- * with no machines named. Anything else, a handle or a mabel:// link, is
+ * is flat sections, not cards inside cards. A Hearsay ID opens its page directly,
+ * with no machines named. Anything else, a handle or a hearsay:// link, is
  * resolved through the node, which either names an identity or says what the
  * TXT lookup answered: the browser parses no link of its own (proposal 006
  * section 7). A link's machines ride to the identity page, where the fetch
@@ -80,13 +80,13 @@ export function WalletSearch() {
   return (
     <div data-testid="wallet-search" className="space-y-2">
       <InlineForm onSubmit={submit} data-testid="wallet-search-form">
-        <InlineField label="Mabel ID, handle or link" htmlFor="wallet-search-input">
+        <InlineField label="Hearsay ID, handle or link" htmlFor="wallet-search-input">
           <Input
             id="wallet-search-input"
             data-testid="wallet-search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="alice.example, or paste a Mabel ID or a link"
+            placeholder="alice.example, or paste a Hearsay ID or a link"
             className="font-mono text-xs"
           />
         </InlineField>
@@ -96,7 +96,7 @@ export function WalletSearch() {
       </InlineForm>
       {status !== null && (
         <p data-testid="wallet-search-status" data-status={status.status} className="text-sm">
-          <span className="font-mono text-xs">_mabel.{status.hostname}.</span>{" "}
+          <span className="font-mono text-xs">_hearsay.{status.hostname}.</span>{" "}
           {STATUS_SENTENCE[status.status]}
         </p>
       )}

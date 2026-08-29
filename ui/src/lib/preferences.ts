@@ -1,15 +1,15 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-// Browser-side preferences, all of them under the mabel namespace in
+// Browser-side preferences, all of them under the hearsay namespace in
 // localStorage. localStorage is per origin and the wallet is served by its own
 // node, so "remembered" here means remembered per node home.
 
 /** Consent, taken once before the first hostname publication. */
-export const HOSTNAME_CONSENT_KEY = "mabel.consent.hostname_publication";
+export const HOSTNAME_CONSENT_KEY = "hearsay.consent.hostname_publication";
 /** Consent, taken once before the first graph sync. */
-export const GRAPH_CONSENT_KEY = "mabel.consent.graph_sync";
+export const GRAPH_CONSENT_KEY = "hearsay.consent.graph_sync";
 /** Consent, taken once before the first machine is published on a record. */
-export const ENDPOINTS_CONSENT_KEY = "mabel.consent.endpoint_advertisement";
+export const ENDPOINTS_CONSENT_KEY = "hearsay.consent.endpoint_advertisement";
 
 const listeners = new Set<() => void>();
 

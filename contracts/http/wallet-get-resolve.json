@@ -32,10 +32,10 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f is not a mabel link: it holds percent-encoding",
+        "message": "hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f is not a hearsay link: it holds percent-encoding",
         "details": {
-          "reason": "invalid_mabel_link",
-          "input": "mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f",
+          "reason": "invalid_hearsay_link",
+          "input": "hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f",
           "detail": "it holds percent-encoding"
         }
       }
@@ -69,7 +69,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "request rejected: Host header must be 127.0.0.1:9080 or localhost:9080",
+        "message": "request rejected: Host header must be 127.0.0.1:9180 or localhost:9180",
         "details": {
           "reason": "host_not_loopback",
           "host": "evil.example"

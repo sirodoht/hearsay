@@ -150,12 +150,12 @@ describe("the header", () => {
     renderApp("/wallet");
     await screen.findByTestId("identity-cards");
 
-    expect(screen.getByTestId("app-title")).toHaveTextContent("mabel");
+    expect(screen.getByTestId("app-title")).toHaveTextContent("hearsay");
     expect(screen.queryByTestId("app-menu-button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("developer-mode-toggle")).not.toBeInTheDocument();
     expect(screen.queryByTestId("graph-sync-counts")).not.toBeInTheDocument();
     expect(screen.queryByTestId("graph-sync-button")).not.toBeInTheDocument();
-    expect(globalThis.localStorage.getItem("mabel.developer_mode")).toBeNull();
+    expect(globalThis.localStorage.getItem("hearsay.developer_mode")).toBeNull();
   });
 
   it("keeps every panel on the page and prints no raw document", async () => {

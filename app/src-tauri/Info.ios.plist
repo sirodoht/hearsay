@@ -16,6 +16,6 @@
       <true/>
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Mabel looks for mabel nodes on this network to sync ledgers directly instead of through a relay.</string>
+    <string>Hearsay looks for hearsay nodes on this network to sync ledgers directly instead of through a relay.</string>
   </dict>
 </plist>

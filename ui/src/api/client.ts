@@ -358,7 +358,7 @@ export function listWitnessHoldings(
 }
 
 /**
- * One Mabel ID, one hostname or one mabel:// link, for navigation. A hostname
+ * One Hearsay ID, one hostname or one hearsay:// link, for navigation. A hostname
  * costs one TXT lookup; the other two are answered from the string. Nothing is
  * cached and nothing is verified: a resolved id still renders its own advisory
  * verdict.

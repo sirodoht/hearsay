@@ -1,4 +1,4 @@
-//! The mabel app: one webview over a wallet node running in this process.
+//! The hearsay app: one webview over a wallet node running in this process.
 //!
 //! [`node`] holds everything that starts and stops the node and depends on
 //! nothing from tauri, so it compiles and its test runs on a machine with no

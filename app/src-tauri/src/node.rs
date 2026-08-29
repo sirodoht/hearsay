@@ -1,13 +1,13 @@
 //! The wallet node, running inside the app process.
 //!
-//! This is the same code path as `mabel serve`: it opens or creates a
+//! This is the same code path as `hearsay serve`: it opens or creates a
 //! node home, binds the Iroh endpoint and the loopback HTTP listener through
 //! [`NodeRuntime`], and serves the JSON API plus the UI bundle that
-//! `mabel-node` compiled in from `ui/dist`. The app then points its webview at
+//! `hearsay-node` compiled in from `ui/dist`. The app then points its webview at
 //! [`RunningNode::wallet_url`].
 //!
 //! The listener always takes an ephemeral port on `127.0.0.1`, so two copies of
-//! the app, or the app and a `mabel serve` on the default port 9080,
+//! the app, or the app and a `hearsay serve` on the default port 9180,
 //! never fight over one port. The API's loopback rules require `Host` to be
 //! `127.0.0.1:<port>` or `localhost:<port>`, which a webview loading
 //! `http://127.0.0.1:<port>/wallet` sends by itself.
@@ -18,9 +18,9 @@
 use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 
-use mabel_node::api::UiSource;
-use mabel_node::{HomeOptions, NodeConfig, NodeHome, RelayMode};
-use mabel_node::{NodeOptions as RuntimeOptions, NodeRuntime};
+use hearsay_node::api::UiSource;
+use hearsay_node::{HomeOptions, NodeConfig, NodeHome, RelayMode};
+use hearsay_node::{NodeOptions as RuntimeOptions, NodeRuntime};
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
@@ -28,7 +28,7 @@ use tracing::{info, warn};
 /// The node home inside the app's data directory.
 ///
 /// Kept in a subdirectory so the app can write its own files beside a home
-/// whose layout `mabel-node` owns.
+/// whose layout `hearsay-node` owns.
 pub const HOME_DIR_NAME: &str = "node";
 
 /// The UI route the app opens, the wallet home of the React app.
@@ -42,7 +42,7 @@ pub struct NodeOptions {
     /// Whether the Iroh endpoint uses the n0 relays. Written into `node.json`
     /// the first time the home is created and read from it afterwards.
     pub relay: RelayMode,
-    /// Where the UI bundle comes from. Embedded is the bundle `mabel-node`
+    /// Where the UI bundle comes from. Embedded is the bundle `hearsay-node`
     /// compiled in; a directory is for a person editing the UI.
     pub ui: UiSource,
 }
@@ -73,7 +73,7 @@ impl NodeOptions {
     }
 
     /// The same options serving the UI from a directory instead of the bundle
-    /// compiled into `mabel-node`.
+    /// compiled into `hearsay-node`.
     #[must_use]
     pub fn with_ui_dir(mut self, directory: impl Into<PathBuf>) -> Self {
         self.ui = UiSource::Directory(directory.into());
@@ -176,7 +176,7 @@ pub async fn start(options: NodeOptions) -> anyhow::Result<RunningNode> {
     let address = runtime.http_address();
     // The base32 spelling the API and the UI use, not the default rendering of
     // the key type, so a log line can be pasted into the UI's lookup field.
-    let endpoint_id = mabel_node::wallet::ids::key(&runtime.endpoint_id()).to_string();
+    let endpoint_id = hearsay_node::wallet::ids::key(&runtime.endpoint_id()).to_string();
     if let Some(warning) = runtime.warning() {
         warn!(%warning, "the wallet node bound an address that is not loopback");
     }

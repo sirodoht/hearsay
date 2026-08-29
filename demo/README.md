@@ -1,6 +1,6 @@
 # The demo
 
-`demo/run-demo.sh` runs the whole mabel story once, non-interactively, over the
+`demo/run-demo.sh` runs the whole hearsay story once, non-interactively, over the
 compose topology of `docker/compose.yaml`: one witness and two wallets, alice
 and bob, on one bridge network that needs no internet. It takes about 17
 seconds, prints every command it runs and the output that command produced, and
@@ -24,7 +24,7 @@ signatures.
 ## The eleven phases
 
 1. **The topology comes up.** `docker compose up -d --wait`, then the three
-   containers, the witness's Mabel id and the endpoint that answers for it. A
+   containers, the witness's Hearsay id and the endpoint that answers for it. A
    witness is an identity, and the container publishes its own endpoint on that
    identity's record (proposal 006 section 1). It keeps other people's records and signs
    nothing on them: it cannot admit anyone, attest to anyone or revoke
@@ -33,7 +33,7 @@ signatures.
    id, which is the digest of the inception event that made it, so the id and
    the first key are one fact (proposal 001 section 3.3). The alias is a local
    label and is never signed.
-3. **Both name the witness and push.** `witness add --witness <mabel id>`
+3. **Both name the witness and push.** `witness add --witness <hearsay id>`
    appends an event, so who was asked to hold a copy is part of the record a
    verifier reads. The event names the witness identity, not the endpoint, so
    replacing the endpoint leaves it standing. `sync push` carries the ledger
@@ -65,7 +65,7 @@ signatures.
    attestation. The shared ledger first names the witness identity on its own
    chain, because a witness only admits a ledger whose witness set names an
    identity it witnesses for (proposal 006 section 4), and then its push is
-   accepted too. `verify trust --issuer mabel-demo-co --from <the witness's
+   accepted too. `verify trust --issuer hearsay-demo-co --from <the witness's
    endpoint>` then reads the witness's copy and shows the delegation: the report
    names alice as the principal that signed, so a delegate's signature is not
    read as the ledger's own (proposal 002 section 5).
@@ -78,7 +78,7 @@ signatures.
     appends to alice's ledger, one more push carries it, and a second fresh
     container reports `trusted: false` with the revoking sequence number.
 11. **What the witness holds.** `GET /api/identities/known` on the witness,
-    from the host on `127.0.0.1:9080`, lists each ledger it stores and does not
+    from the host on `127.0.0.1:9180`, lists each ledger it stores and does not
     sign for, with its head sequence. Every node answers that route: a
     witness's holdings need no route of their own (proposal 006 section 8).
 
@@ -93,7 +93,7 @@ budget (`FieldKind::Detached`), and phase 8 asserts the push is accepted.
 
 ## Reading the output
 
-A line starting with `[alice] $ mabel ...` is the command, run inside that
+A line starting with `[alice] $ hearsay ...` is the command, run inside that
 container. The indented lines under it are that command's output, verbatim. A
 line starting with two spaces and no `$` is narration from this script, not
-from mabel.
+from hearsay.

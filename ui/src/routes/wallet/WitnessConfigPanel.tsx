@@ -21,12 +21,12 @@ export const WITNESS_REFUSALS: Record<string, string> = {
   unresolvable_witness:
     "Your wallet found no endpoint that answers for that identity, so it cannot tell whether the identity exists. Ask whoever runs the witness for a link, which carries an endpoint to try.",
   endpoint_not_identity:
-    "That is the id of an endpoint, not of an identity. A witness has a Mabel ID of its own, and its endpoints are listed on its record.",
+    "That is the id of an endpoint, not of an identity. A witness has a Hearsay ID of its own, and its endpoints are listed on its record.",
 };
 
 /**
  * Who keeps a copy of this identity's record. A witness is an identity, so this
- * takes a Mabel ID (proposal 006 section 1). The route replaces the whole set,
+ * takes a Hearsay ID (proposal 006 section 1). The route replaces the whole set,
  * so adding one witness sends the current list plus the new id.
  */
 export function WitnessConfigPanel({
@@ -106,13 +106,13 @@ export function WitnessConfigPanel({
         </IdentityListScope>
       )}
       <InlineForm onSubmit={submit} data-testid="witness-add-form">
-        <InlineField label="Witness Mabel ID" htmlFor="witness-add-identity">
+        <InlineField label="Witness Hearsay ID" htmlFor="witness-add-identity">
           <Input
             id="witness-add-identity"
             data-testid="witness-add-identity"
             value={witness}
             onChange={(event) => setWitness(event.target.value)}
-            placeholder="paste the witness's Mabel ID"
+            placeholder="paste the witness's Hearsay ID"
             className="font-mono text-xs"
           />
         </InlineField>

@@ -303,7 +303,7 @@ describe("profile and verification", () => {
 
     const before = await getIdentity(ALICE);
     // No verdict at all, which is a different answer from a lookup that found
-    // no mabel= record (issue 042).
+    // no hearsay= record (issue 042).
     expect(before.identity.verification.status).toBe("unchecked");
     expect(before.identity.verification.checked_at_ms).toBeNull();
     expect(before.identity.verification.stale).toBe(false);
@@ -312,7 +312,7 @@ describe("profile and verification", () => {
 
     expect(checked.verification.status).toBe("verified");
     expect(checked.verification.stale).toBe(false);
-    expect(checked.verification.detail).toContain("_mabel.ashworth.example.");
+    expect(checked.verification.detail).toContain("_hearsay.ashworth.example.");
   });
 
   it("refuses a forced check on an identity claiming no hostname", async () => {

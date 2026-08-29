@@ -50,7 +50,7 @@ export function App() {
       */}
       <header className="mb-4 flex h-12 items-center justify-between gap-4 border-b">
         <span className="text-base font-semibold tracking-tight" data-testid="app-title">
-          mabel
+          hearsay
         </span>
         {/*
           One nav element at every width: the link row of a shadcn navigation

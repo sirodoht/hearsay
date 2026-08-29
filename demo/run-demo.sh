@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The whole mabel story over the compose topology of docker/compose.yaml, run
+# The whole hearsay story over the compose topology of docker/compose.yaml, run
 # through the CLI inside the containers (ticket 017, proposal 001 section 11).
 #
 #   demo/run-demo.sh          # up, the story, down -v
@@ -87,20 +87,20 @@ dc() {
     docker compose -f "$compose_file" "$@"
 }
 
-# `mabel <args>` in one container. Prints the command, the output, and leaves
+# `hearsay <args>` in one container. Prints the command, the output, and leaves
 # both in RUN_OUT and RUN_STATUS.
 run() {
     local service="$1"
     shift
     just_titled=0
-    printf '\n  [%s] $ mabel %s\n' "$service" "$*"
+    printf '\n  [%s] $ hearsay %s\n' "$service" "$*"
     RUN_STATUS=0
-    RUN_OUT="$(dc exec -T "$service" mabel "$@" 2>&1)" || RUN_STATUS=$?
+    RUN_OUT="$(dc exec -T "$service" hearsay "$@" 2>&1)" || RUN_STATUS=$?
     emit
-    [ "$RUN_STATUS" -eq 0 ] || fail "mabel $* exited $RUN_STATUS in $service"
+    [ "$RUN_STATUS" -eq 0 ] || fail "hearsay $* exited $RUN_STATUS in $service"
 }
 
-# `mabel <args> --peer <the witness ticket this container holds>`, for a command
+# `hearsay <args> --peer <the witness ticket this container holds>`, for a command
 # that appends to a ledger somebody else can also append to. The append
 # discipline asks that ledger's witnesses where it ends before it signs
 # (proposal 001 section 5), and reaching a witness needs an address: node.json
@@ -112,15 +112,15 @@ run_shared() {
     shift
     for argument in "$@"; do arguments+=" $argument"; done
     just_titled=0
-    printf '\n  [%s] $ mabel%s --peer "$(cat /shared/witness.ticket)"\n' "$service" "$arguments"
+    printf '\n  [%s] $ hearsay%s --peer "$(cat /shared/witness.ticket)"\n' "$service" "$arguments"
     RUN_STATUS=0
     RUN_OUT="$(dc exec -T "$service" sh -c \
-        "mabel$arguments --peer \"\$(cat /shared/witness.ticket)\"" 2>&1)" || RUN_STATUS=$?
+        "hearsay$arguments --peer \"\$(cat /shared/witness.ticket)\"" 2>&1)" || RUN_STATUS=$?
     emit
-    [ "$RUN_STATUS" -eq 0 ] || fail "mabel $* exited $RUN_STATUS in $service"
+    [ "$RUN_STATUS" -eq 0 ] || fail "hearsay $* exited $RUN_STATUS in $service"
 }
 
-# `mabel sync push <args> --peer <the witness ticket this container holds>`.
+# `hearsay sync push <args> --peer <the witness ticket this container holds>`.
 # The ticket is an address hint and never authorization (section 4), which is
 # why it can sit on a world-readable volume. A rejected push is the caller's
 # to read: phase 8 expects one.
@@ -129,11 +129,11 @@ push() {
     shift
     just_titled=0
     for argument in "$@"; do arguments+=" $argument"; done
-    printf '\n  [%s] $ mabel sync push%s --peer "$(cat /shared/witness.ticket)"\n' \
+    printf '\n  [%s] $ hearsay sync push%s --peer "$(cat /shared/witness.ticket)"\n' \
         "$service" "$arguments"
     RUN_STATUS=0
     RUN_OUT="$(dc exec -T "$service" sh -c \
-        "mabel sync push$arguments --peer \"\$(cat /shared/witness.ticket)\"" 2>&1)" ||
+        "hearsay sync push$arguments --peer \"\$(cat /shared/witness.ticket)\"" 2>&1)" ||
         RUN_STATUS=$?
     emit
 }
@@ -144,13 +144,13 @@ push() {
 verify_from_a_fresh_home() {
     just_titled=0
     verifier_runs="$((verifier_runs + 1))"
-    printf '\n  [a fresh home, container %s] $ mabel %s\n' "$verifier_runs" "$*"
+    printf '\n  [a fresh home, container %s] $ hearsay %s\n' "$verifier_runs" "$*"
     RUN_STATUS=0
     RUN_OUT="$(docker run --rm --network "$network" \
         --volume "$ticket_volume:/shared:ro" \
-        --env MABEL_WAIT_FOR_TICKET=/shared/witness \
-        --name "mabel-demo-verifier-$verifier_runs" \
-        "$image" "$@" 2>&1 | sed '/^entrypoint: running mabel /d')" || RUN_STATUS=$?
+        --env HEARSAY_WAIT_FOR_TICKET=/shared/witness \
+        --name "hearsay-demo-verifier-$verifier_runs" \
+        "$image" "$@" 2>&1 | sed '/^entrypoint: running hearsay /d')" || RUN_STATUS=$?
     emit
     [ "$RUN_STATUS" -eq 0 ] || fail "the fresh verifier exited $RUN_STATUS"
 }
@@ -159,12 +159,12 @@ verify_from_a_fresh_home() {
 hand_over() {
     just_titled=0
     local from="$1" to="$2" name="$3"
-    printf '\n  $ docker cp mabel-%s:/tmp/%s - | docker cp - mabel-%s:/tmp/%s\n' \
+    printf '\n  $ docker cp hearsay-%s:/tmp/%s - | docker cp - hearsay-%s:/tmp/%s\n' \
         "$from" "$name" "$to" "$name"
-    docker cp "mabel-$from:/tmp/$name" "$work/$name" >/dev/null ||
-        fail "could not copy /tmp/$name out of mabel-$from"
-    docker cp "$work/$name" "mabel-$to:/tmp/$name" >/dev/null ||
-        fail "could not copy $name into mabel-$to"
+    docker cp "hearsay-$from:/tmp/$name" "$work/$name" >/dev/null ||
+        fail "could not copy /tmp/$name out of hearsay-$from"
+    docker cp "$work/$name" "hearsay-$to:/tmp/$name" >/dev/null ||
+        fail "could not copy $name into hearsay-$to"
     printf '      %s bytes now in both homes\n' "$(wc -c <"$work/$name" | tr -d ' ')"
 }
 
@@ -180,27 +180,27 @@ dc up -d --wait >/dev/null 2>&1 || fail "the topology did not come up healthy"
 dc ps --format '{{.Name}}  {{.Service}}  {{.Status}}' | sed 's/^/      /' ||
     fail "docker compose ps reported nothing"
 
-image="$(docker inspect -f '{{.Config.Image}}' mabel-witness)"
+image="$(docker inspect -f '{{.Config.Image}}' hearsay-witness)"
 network="$(docker inspect \
-    -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' mabel-witness)"
+    -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' hearsay-witness)"
 ticket_volume="$(docker inspect \
-    -f '{{range .Mounts}}{{if eq .Destination "/shared"}}{{.Name}}{{end}}{{end}}' mabel-witness)"
+    -f '{{range .Mounts}}{{if eq .Destination "/shared"}}{{.Name}}{{end}}{{end}}' hearsay-witness)"
 witness_id="$(dc exec -T witness cat /shared/witness.id)"
 [ -n "$witness_id" ] || fail "the witness published no endpoint id to /shared/witness.id"
 witness_identity="$(dc exec -T witness cat /shared/witness.identity)"
 [ -n "$witness_identity" ] ||
-    fail "the witness published no Mabel id to /shared/witness.identity"
+    fail "the witness published no Hearsay id to /shared/witness.identity"
 blank
-note "witness identity mabel://$witness_identity"
+note "witness identity hearsay://$witness_identity"
 note "answering on endpoint $witness_id"
 
 phase "2. alice and bob create person identities"
 note 'an identity is the digest of its own inception event, so the id and the'
 note 'first key are one fact (proposal 001 section 3.3). The alias is local.'
 run alice identity create --alias alice --kind person
-alice_id="$(printf '%s' "$RUN_OUT" | sed -n 's|^created identity mabel://||p')"
+alice_id="$(printf '%s' "$RUN_OUT" | sed -n 's|^created identity hearsay://||p')"
 run bob identity create --alias bob --kind person
-bob_id="$(printf '%s' "$RUN_OUT" | sed -n 's|^created identity mabel://||p')"
+bob_id="$(printf '%s' "$RUN_OUT" | sed -n 's|^created identity hearsay://||p')"
 [ -n "$alice_id" ] && [ -n "$bob_id" ] || fail "could not read the new identity ids"
 
 phase "3. both name the witness in their ledger and push"
@@ -224,15 +224,15 @@ phase "5. alice founds a shared ledger"
 note 'an organization is a ledger with an identity root: it holds no key of'
 note 'its own and its controllers sign for it (decision 002). One ledger type'
 note 'covers a person and an organization (unified ledgers, decision 003).'
-run alice identity create --alias mabel-demo-co --kind organization --founder alice
-org_id="$(printf '%s' "$RUN_OUT" | sed -n 's|^created identity mabel://||p')"
+run alice identity create --alias hearsay-demo-co --kind organization --founder alice
+org_id="$(printf '%s' "$RUN_OUT" | sed -n 's|^created identity hearsay://||p')"
 [ -n "$org_id" ] || fail "could not read the shared ledger id"
 
 phase "6. alice invites bob, bob accepts, alice admits"
 note 'three commands, three files, two signatures. Nobody is added to a'
 note 'ledger without their own signature (membership by invitation,'
 note 'decision 004), and the two homes share no disk.'
-run alice membership invite --ledger mabel-demo-co --by alice \
+run alice membership invite --ledger hearsay-demo-co --by alice \
     --invitee /tmp/bob.descriptor --role controller --out /tmp/invitation.bundle
 hand_over alice bob invitation.bundle
 blank
@@ -241,8 +241,8 @@ note 'below is the fold of the bundle, not a claim the file makes.'
 run bob membership accept /tmp/invitation.bundle --as bob \
     --out /tmp/acceptance.file --yes
 hand_over bob alice acceptance.file
-run alice membership admit --ledger mabel-demo-co --by alice /tmp/acceptance.file
-run alice membership list --ledger mabel-demo-co
+run alice membership admit --ledger hearsay-demo-co --by alice /tmp/acceptance.file
+run alice membership list --ledger hearsay-demo-co
 
 phase "7. alice and the shared ledger both attest trust in bob"
 note 'trust is one-way and it is a statement, not a permission (decision'
@@ -252,7 +252,7 @@ blank
 note "bob controls the shared ledger too, so this append asks the witness"
 note "where that ledger ends before it signs. Reaching the witness needs an"
 note "address, which is what the ticket on the shared volume carries."
-run_shared alice trust add --issuer mabel-demo-co --subject "$bob_id"
+run_shared alice trust add --issuer hearsay-demo-co --subject "$bob_id"
 
 phase "8. push what the witness will take"
 push alice --identity alice
@@ -262,15 +262,15 @@ note "now the shared ledger. First it names the witness on its own chain,"
 note "because a witness only admits a ledger whose witness set names an"
 note "identity it witnesses for (proposal 006 section 4); then the push is"
 note "accepted."
-run_shared alice witness add --identity mabel-demo-co --witness "$witness_identity"
-push alice --identity mabel-demo-co
+run_shared alice witness add --identity hearsay-demo-co --witness "$witness_identity"
+push alice --identity hearsay-demo-co
 [ "$RUN_STATUS" -eq 0 ] || fail "the witness refused the shared ledger"
 blank
 note "and now the witness's copy answers for it. The shared ledger holds no"
 note "key, so alice's key signed for it: the report names the principal that"
 note "signed, so a delegate's signature is not read as the ledger's own"
 note "(proposal 002 section 5)."
-run_shared alice verify trust --issuer mabel-demo-co --subject "$bob_id" \
+run_shared alice verify trust --issuer hearsay-demo-co --subject "$bob_id" \
     --from "$witness_id"
 
 phase "9. a stranger verifies alice-trusts-bob from an empty home"
@@ -301,12 +301,12 @@ printf '%s\n' "$RUN_OUT" | grep -q 'revoked at seq' ||
 
 phase "11. what the witness holds"
 note "a witness's holdings are the ledgers it stores and does not sign for,"
-note "which is the route every node answers, on the host at 127.0.0.1:9080."
+note "which is the route every node answers, on the host at 127.0.0.1:9180."
 note "Host port equals container port because the API refuses any Host that"
 note "is not 127.0.0.1 or localhost on the port it bound (section 10)."
-printf '\n  $ curl -fsS http://127.0.0.1:9080/api/identities/known\n'
-ledgers="$(curl -fsS http://127.0.0.1:9080/api/identities/known)" ||
-    fail "the witness API did not answer on 127.0.0.1:9080"
+printf '\n  $ curl -fsS http://127.0.0.1:9180/api/identities/known\n'
+ledgers="$(curl -fsS http://127.0.0.1:9180/api/identities/known)" ||
+    fail "the witness API did not answer on 127.0.0.1:9180"
 printf '%s' "$ledgers" |
     jq -r '.identities[] | "      \(.identity_id)  \(.declared_kind)  head seq \(.head_seq)"' ||
     fail "the witness holdings did not parse"
@@ -314,13 +314,13 @@ count="$(printf '%s' "$ledgers" | jq '.identities | length')"
 [ "$count" -ge 3 ] || fail "the witness holds $count ledgers, expected at least 3"
 
 printf '\n\n=== the demo ran green in %s seconds\n' "$(($(date +%s) - started_at))"
-printf '  alice        mabel://%s\n' "$alice_id"
-printf '  bob          mabel://%s\n' "$bob_id"
-printf '  shared       mabel://%s\n' "$org_id"
-printf '  witness      mabel://%s, holding %s ledgers\n' "$witness_identity" "$count"
+printf '  alice        hearsay://%s\n' "$alice_id"
+printf '  bob          hearsay://%s\n' "$bob_id"
+printf '  shared       hearsay://%s\n' "$org_id"
+printf '  witness      hearsay://%s, holding %s ledgers\n' "$witness_identity" "$count"
 printf '  its endpoint %s\n' "$witness_id"
 if [ "$keep" -eq 1 ]; then
-    printf '\n  --keep: the topology is still up. The UI is on http://127.0.0.1:9081\n'
-    printf '  for alice and http://127.0.0.1:9080 for the witness.\n'
+    printf '\n  --keep: the topology is still up. The UI is on http://127.0.0.1:9181\n'
+    printf '  for alice and http://127.0.0.1:9180 for the witness.\n'
     printf '  docker compose -f docker/compose.yaml down -v clears it.\n'
 fi

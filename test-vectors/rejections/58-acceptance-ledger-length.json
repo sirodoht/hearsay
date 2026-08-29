@@ -4,7 +4,7 @@
   "description": "An Acceptance blob whose ledger is 31 bytes.",
   "entry": "acceptance",
   "file": "58-acceptance-ledger-length.json",
-  "input_hex": "121f0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c1a20ac690d679f75d8f1e094b7857b8104d56290f44028f45997c20efdcc4f269378222056690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b962a20a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
+  "input_hex": "121f0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c1a20843382d2aadd930aad295baf9c9a59d854f530fc52d938ffd83fc4bca5ecc68e222066f683b7a830b2d3ff4936ab8b5111898036466ae388b3e2d93cffebc7ee50cf2a20a09aa5f47a6759802ff955f8dc2d2a14a5c99d23be97f864127ff9383455a4f0",
   "reason": "Acceptance.ledger is 31 bytes, expected exactly 32",
   "rule": "002 section 8 Acceptance fields are 32 bytes each"
 }

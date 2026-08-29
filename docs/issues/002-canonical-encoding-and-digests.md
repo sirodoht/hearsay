@@ -5,17 +5,17 @@
 
 ## Goal
 
-`mabel-core` can produce the one canonical encoding of every signed message,
+`hearsay-core` can produce the one canonical encoding of every signed message,
 compute the four domain-separated digests, render and parse identity ids, and
 the repository has a golden vector harness that pins those bytes.
 
 ## Scope
 
-- `mabel-core` canonical encoder emitting the form defined in proposal 001
+- `hearsay-core` canonical encoder emitting the form defined in proposal 001
   section 3.1: ascending field numbers, minimal varints, no proto3 default
   serialized, one occurrence per non-repeated field, no packed repeated fields.
 - The normative canonical-encoding prose written next to the schemas, in
-  `proto/mabel/v0/README.md`, matching section 3.1 word for word in content.
+  `proto/hearsay/v0/README.md`, matching section 3.1 word for word in content.
 - Digest and signing-input functions for `event_id`, `sign_input`,
   `accept_input` and `reserve_commit` exactly as section 3.1 spells them,
   BLAKE3-256 with the given domain separators.

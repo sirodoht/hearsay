@@ -17,13 +17,13 @@ and stories 001 to 006 keep running on their own.
 ## Actors
 
 - alice: wallet node, compose service `alice`, API and UI on
-  `http://127.0.0.1:9081`.
+  `http://127.0.0.1:9181`.
 - bob: wallet node, compose service `bob`, API and UI on
-  `http://127.0.0.1:9082`.
+  `http://127.0.0.1:9182`.
 - carol: a third identity in bob's home, trusted by bob and unknown to alice
   except through the crawl.
 - the witness: compose service `witness`, the only place alice can read bob's
-  and carol's records from. `witness_identity` is the Mabel id a record names;
+  and carol's records from. `witness_identity` is the Hearsay id a record names;
   `witness_id` is the endpoint that answers for it.
 - resolver: compose service `resolver` in `docker/compose.dns.yaml`, serving
   TXT records for `example` names to the wallets at `172.29.0.53` and
@@ -37,12 +37,12 @@ docker/compose.dns.yaml`, run from the repository root.
 1. Run story 001 steps 1 to 12 against the overlay, then create carol in bob's
    home, name the witness on her ledger and push it, and have bob attest her:
    ```sh
-   dc exec -T bob mabel identity create --alias carol --kind person
-   dc exec -T bob mabel witness add --identity carol --witness "$witness_identity"
-   dc exec -T bob sh -c 'mabel sync push --identity carol \
+   dc exec -T bob hearsay identity create --alias carol --kind person
+   dc exec -T bob hearsay witness add --identity carol --witness "$witness_identity"
+   dc exec -T bob sh -c 'hearsay sync push --identity carol \
      --peer "$(cat /shared/witness.ticket)"'
-   dc exec -T bob mabel trust add --issuer bob --subject "$carol_id"
-   dc exec -T bob sh -c 'mabel sync push --identity bob \
+   dc exec -T bob hearsay trust add --issuer bob --subject "$carol_id"
+   dc exec -T bob sh -c 'hearsay sync push --identity bob \
      --peer "$(cat /shared/witness.ticket)"'
    ```
    The witness add is not optional: a witness admits a ledger only when the
@@ -56,31 +56,31 @@ docker/compose.dns.yaml`, run from the repository root.
    dc up -d --wait witness resolver
    witness_identity="$(dc exec -T witness cat /shared/witness.identity)"
    witness_id="$(dc exec -T witness cat /shared/witness.id)"
-   MABEL_WITNESSES="$witness_identity=$witness_id" dc up -d --wait
+   HEARSAY_WITNESSES="$witness_identity=$witness_id" dc up -d --wait
    ```
-   The overlay reads `MABEL_WITNESSES` from the environment for both wallets,
-   one `<mabel id>=<endpoint id>` entry per witness, and the entrypoint runs
-   `mabel witness set-default` with both halves: `node.json` names an identity
+   The overlay reads `HEARSAY_WITNESSES` from the environment for both wallets,
+   one `<hearsay id>=<endpoint id>` entry per witness, and the entrypoint runs
+   `hearsay witness set-default` with both halves: `node.json` names an identity
    and the endpoints that answer for it (proposal 006 section 5.4). That is the
    node-wide witness the crawler's third source asks (proposal 003 section 3).
 3. Publish the TXT records on the test resolver, by writing the zone file into
    the resolver's zone volume with the ids this run minted:
-   - `_mabel.alice.example. IN TXT "mabel=<alice_id>"`, and beside it
-     `_mabel.alice.example. IN TXT "mabel-endpoints=<alice's endpoint>,<witness_id>"`,
+   - `_hearsay.alice.example. IN TXT "hearsay=<alice_id>"`, and beside it
+     `_hearsay.alice.example. IN TXT "hearsay-endpoints=<alice's endpoint>,<witness_id>"`,
      the endpoints that answer for whatever identity that label claims (proposal
      006 section 6). The record is split across two character-strings, which a
      reader joins with no separator before it parses anything.
-   - `_mabel.bob.example. IN TXT "mabel=<carol_id>"`, a record that names the
+   - `_hearsay.bob.example. IN TXT "hearsay=<carol_id>"`, a record that names the
      wrong identity on purpose, with no endpoints beside it
-   - `_mabel.many-machines.example.`, kept from
-     `docker/dns/zones/example.zone`: a `mabel=` record and five endpoints split
-     across two character-strings, because `mabel-endpoints=` plus four ids is
+   - `_hearsay.many-machines.example.`, kept from
+     `docker/dns/zones/example.zone`: a `hearsay=` record and five endpoints split
+     across two character-strings, because `hearsay-endpoints=` plus four ids is
      227 of the 255 bytes a character-string holds. No container answers at any
      of the five, which is the point: what the label proves is the parsing rule.
-   - nothing at `_mabel.nobody.example.`
+   - nothing at `_hearsay.nobody.example.`
 
    The SOA serial has to rise or CoreDNS keeps serving what it loaded, and the
-   `_mabel.health` record has to stay or the container goes unhealthy. The
+   `_hearsay.health` record has to stay or the container goes unhealthy. The
    `file` plugin rereads the zone within five seconds, so no restart is needed.
    Both TTLs are one second: a wallet's resolver caches for the TTL it is
    given, and a longer one would have a check taken seconds after the resolver
@@ -88,7 +88,7 @@ docker/compose.dns.yaml`, run from the repository root.
 4. Alice replaces her profile. The operation is replacement, not patch, so both
    fields are given and an omitted flag clears that field:
    ```sh
-   dc exec -T alice mabel profile replace --identity alice \
+   dc exec -T alice hearsay profile replace --identity alice \
      --display-name "Alice Example" --hostname alice.example --yes
    ```
    Without `--yes` the command prints the before-and-after diff and asks for
@@ -96,15 +96,15 @@ docker/compose.dns.yaml`, run from the repository root.
 5. Run the same command again, unchanged.
 6. Force a verification and read the result:
    ```sh
-   curl -fsS -X POST -H 'Origin: http://127.0.0.1:9081' \
+   curl -fsS -X POST -H 'Origin: http://127.0.0.1:9181' \
      -H 'Content-Type: application/json' --data '{}' \
-     "http://127.0.0.1:9081/api/identities/$alice_id/verification"
-   curl -fsS "http://127.0.0.1:9081/api/identities/$alice_id"
+     "http://127.0.0.1:9181/api/identities/$alice_id/verification"
+   curl -fsS "http://127.0.0.1:9181/api/identities/$alice_id"
    ```
 7. Repeat steps 4 and 6 in bob's wallet with `--hostname bob.example`, whose
    TXT record names carol, and once more with `--hostname nobody.example`,
    which has no record.
-8. Open alice's identity page at `http://127.0.0.1:9081/identities/<alice_id>`,
+8. Open alice's identity page at `http://127.0.0.1:9181/identities/<alice_id>`,
    which is where every identity is shown, local or foreign (proposal 004). The
    overview is the same card a list draws, opened and without its toggle
    (`identity-detail`): the declared kind as a badge, the name with the copyable
@@ -123,7 +123,7 @@ docker/compose.dns.yaml`, run from the repository root.
    sentence (`verification-note`) from every surface.
 9. Set a private contact note on bob, which is local and never signed:
    ```sh
-   dc exec -T alice mabel contact set "$bob_id" --nickname "Bob from the pub" \
+   dc exec -T alice hearsay contact set "$bob_id" --nickname "Bob from the pub" \
      --note "met at the meetup"
    ```
    The same store answers `GET` and `PUT
@@ -141,9 +141,9 @@ docker/compose.dns.yaml`, run from the repository root.
     both there now, because the crawl reached them and this wallet controls
     neither. The same answer from the CLI and the route:
     ```sh
-    dc exec -T alice sh -c 'mabel graph sync --peer "$(cat /shared/witness.ticket)"'
-    dc exec -T alice mabel lookup "$carol_id" --from alice
-    curl -fsS "http://127.0.0.1:9081/api/lookup/$carol_id?from=$alice_id"
+    dc exec -T alice sh -c 'hearsay graph sync --peer "$(cat /shared/witness.ticket)"'
+    dc exec -T alice hearsay lookup "$carol_id" --from alice
+    curl -fsS "http://127.0.0.1:9181/api/lookup/$carol_id?from=$alice_id"
     ```
     The first graph sync shows the consent panel (`graph-sync-consent`),
     stating what becomes observable, and is remembered per node home; its
@@ -152,14 +152,14 @@ docker/compose.dns.yaml`, run from the repository root.
     looked just now.` A CLI sync needs `--peer`: that process holds no seeded
     peer address, while the running wallet started with the witness's ticket.
 11. Look up an identity nobody in the crawl trusts, for the empty answer:
-    `dc exec -T alice mabel lookup "$witness_id" --from alice`, and open
+    `dc exec -T alice hearsay lookup "$witness_id" --from alice`, and open
     `/identities/<witness_id>` through the same search box.
 12. Open an identity by hostname. The search box takes a hostname as well as an
     id, resolves it through the node and navigates to what the TXT record
     names:
     ```sh
-    curl -fsS 'http://127.0.0.1:9081/api/resolve?input=alice.example'
-    curl -fsS 'http://127.0.0.1:9081/api/resolve?input=nobody.example'
+    curl -fsS 'http://127.0.0.1:9181/api/resolve?input=alice.example'
+    curl -fsS 'http://127.0.0.1:9181/api/resolve?input=nobody.example'
     ```
     Type `alice.example` into `wallet-search-input` and click
     `wallet-search-submit`: the wallet lands on alice's own page, carrying the
@@ -170,10 +170,10 @@ docker/compose.dns.yaml`, run from the repository root.
 12a. Read a label whole, and resolve a link. The same route takes three kinds of
     input, and the browser parses none of them (proposal 006 section 7):
     ```sh
-    curl -fsS 'http://127.0.0.1:9081/api/resolve?input=many-machines.example'
-    curl -fsS 'http://127.0.0.1:9081/api/resolve?input=bob.example'
-    link="$(dc exec -T bob mabel identity share carol --endpoints "$witness_id" --json | jq -r .link)"
-    curl -fsS "http://127.0.0.1:9081/api/resolve?input=$link"
+    curl -fsS 'http://127.0.0.1:9181/api/resolve?input=many-machines.example'
+    curl -fsS 'http://127.0.0.1:9181/api/resolve?input=bob.example'
+    link="$(dc exec -T bob hearsay identity share carol --endpoints "$witness_id" --json | jq -r .link)"
+    curl -fsS "http://127.0.0.1:9181/api/resolve?input=$link"
     ```
     Paste that link into `wallet-search-input`: the wallet lands on carol's page
     with the link's endpoints on the query string, `identity-fetch-link-note`
@@ -195,10 +195,10 @@ docker/compose.dns.yaml`, run from the repository root.
     one action: click `identity-fetch-button`, and the same page then renders as
     a stored record.
     ```sh
-    curl -fsS http://127.0.0.1:9081/api/witnesses
-    curl -fsS 'http://127.0.0.1:9081/api/witnesses/'"$witness_identity"'/holdings?offset=0&limit=256'
-    curl -fsS 'http://127.0.0.1:9081/api/witnesses/'"$witness_id"'/holdings'
-    curl -fsS http://127.0.0.1:9081/api/identities/known
+    curl -fsS http://127.0.0.1:9181/api/witnesses
+    curl -fsS 'http://127.0.0.1:9181/api/witnesses/'"$witness_identity"'/holdings?offset=0&limit=256'
+    curl -fsS 'http://127.0.0.1:9181/api/witnesses/'"$witness_id"'/holdings'
+    curl -fsS http://127.0.0.1:9181/api/identities/known
     dc exec -T alice ls /data/ledgers
     ```
 14. Set a handle in the UI, on bob's own identity in bob's wallet. Open
@@ -209,14 +209,14 @@ docker/compose.dns.yaml`, run from the repository root.
     and its confirm button reads `Publish the handle`. Click it.
     `handle-result` reads `Saved at position <new head>.`, `handle-current` reads
     `bob.example`, and the panel shows the line to add to DNS,
-    `_mabel.bob.example. IN TXT "mabel=<bob_id>"`. Then click
-    `verification-check` in the same action: `_mabel.bob.example` names carol, so
+    `_hearsay.bob.example. IN TXT "hearsay=<bob_id>"`. Then click
+    `verification-check` in the same action: `_hearsay.bob.example` names carol, so
     the verdict is `mismatched`, which is what step 7 read on the route.
 
 ## Verified outcomes
 
 - Step 1: carol's push is accepted, and `GET
-  http://127.0.0.1:9080/api/identities/<carol_id>` answers `identity.head_seq: 1`
+  http://127.0.0.1:9180/api/identities/<carol_id>` answers `identity.head_seq: 1`
   with `identity.witnesses` naming the witness identity. Bob's ledger carries an unrevoked
   attestation for carol.
 - Step 4 appends one `ProfileUpdate` (payload tag 17) to alice's ledger.
@@ -230,7 +230,7 @@ docker/compose.dns.yaml`, run from the repository root.
 - Step 5 exits 20 with `details.reason == "no_op_profile_update"` and appends
   nothing: an update whose effect equals the current folded profile is refused
   before signing. Its `message` reads `Policy error: this profile is already the
-  profile of mabel://<alice_id>: nothing would change`, with the prefix on the
+  profile of hearsay://<alice_id>: nothing would change`, with the prefix on the
   sentence a person reads and `details.ledger_id` beside it bare.
 - A profile replace that omits `--hostname` clears the hostname, and the
   cleared field is absent from the wire rather than encoded empty: the ledger
@@ -247,7 +247,7 @@ docker/compose.dns.yaml`, run from the repository root.
   "alice.example"`, `verification.stale == false`, and both `checked_at_ms` and
   `last_verified_at_ms` set.
 - Step 7: `bob.example` answers `verification.status == "mismatched"` (records
-  exist under `mabel=` and none carries bob's id), and `nobody.example` answers
+  exist under `hearsay=` and none carries bob's id), and `nobody.example` answers
   `verification.status == "unverified"`. An identity with no hostname answers
   `verification.status == "unclaimed"`, and a forced check on it answers 409
   with `no_hostname_claimed`. With the resolver stopped, a forced check answers
@@ -257,7 +257,7 @@ docker/compose.dns.yaml`, run from the repository root.
   naming a different hostname, `verification.status` is `unchecked` with
   `checked_at_ms: null` and `stale: false` until a new check runs, because the
   cache entry is bound to the hostname it verified. `unchecked` is the absence
-  of a verdict and `unverified` is a lookup that found no `mabel=` record; a
+  of a verdict and `unverified` is a lookup that found no `hearsay=` record; a
   row carries the status alone, so the two are separate words (issue 042).
 - Reading an identity never starts a lookup. `GET
   /api/identities/:identity_id` on a hostname this node has never checked
@@ -290,7 +290,7 @@ docker/compose.dns.yaml`, run from the repository root.
   name, his card in alice's trust list reads
   `identity-card-name-<bob_id>-name` `Alice Example` and
   `identity-card-name-<bob_id>-nickname` `(Bob at the print shop)`, the nickname
-  step 9 set, and it carries his whole Mabel ID: a card has the width for one, so
+  step 9 set, and it carries his whole Hearsay ID: a card has the width for one, so
   `data-truncated` is `false`.
 - Step 9 writes `contacts/<bob_id>.json` in alice's home only. Bob's wallet and
   the witness show no trace of it, and nothing about it is signed or pushed.
@@ -364,12 +364,12 @@ docker/compose.dns.yaml`, run from the repository root.
   `GET /api/resolve?input=nobody.example` answers `status: "no_record"` with
   `identity_id: null`, and the search box stays on `/wallet` with
   `wallet-search-status` carrying `data-status` `no_record` and reading
-  `_mabel.nobody.example.` and `names no identity`.
+  `_hearsay.nobody.example.` and `names no identity`.
 - Step 12a: `?input=many-machines.example` answers `status: "resolved"` with
   that label's claimed id and all five endpoints, sorted by their rendered form,
   which is only possible if the two character-strings were joined first.
   `?input=bob.example` answers `status: "resolved"` with `endpoints: []`: a
-  label with no `mabel-endpoints=` record names no endpoint, which is an answer
+  label with no `hearsay-endpoints=` record names no endpoint, which is an answer
   and not a failure. `?input=<the link>` answers `input_kind: "link"`,
   `identity_id == carol_id`, `endpoints == [witness_id]`, `status: null` and
   `hostname: null`, because a link queries nothing. Pasting it navigates to
@@ -425,7 +425,7 @@ docker/compose.dns.yaml`, run from the repository root.
   `identities/<carol_id>` link, `GET /api/identities` still lists `alice_id`
   alone, and the page carries no `identity-actions` and a
   `identity-detail-resolved-pill` still reading `data-pill` `degree`.
-- `mabel graph sync` writes a new generation under
+- `hearsay graph sync` writes a new generation under
   `graph/generations/<sync_id>/` and swaps `graph/current.json` atomically. A
   lookup running during a sync reads the previous generation whole, never a
   half-written one.
@@ -441,7 +441,7 @@ docker/compose.dns.yaml`, run from the repository root.
   profile, so the public name and email travel with it untouched.
 - Step 14's check reports the same verdict the route reported in step 7:
   `verification-mark` carries `data-verification` `mismatched`,
-  `verification-detail` reads `the mabel= record at _mabel.bob.example. names
+  `verification-detail` reads `the hearsay= record at _hearsay.bob.example. names
   another identity`, and `verification-checked-at-ms` no longer reads `never`.
 
 ## Deviations from the surface this story was drafted against
@@ -450,7 +450,7 @@ docker/compose.dns.yaml`, run from the repository root.
   zero-width control. The fold answers `invalid_display_name` for it, and
   keeps `invalid_utf8` for bytes that are not UTF-8 at all, which no JSON body
   and no CLI flag can carry. The spec asserts what the fold does.
-- `mabel graph sync` with no `--peer` reaches no witness, so the crawl reads
+- `hearsay graph sync` with no `--peer` reaches no witness, so the crawl reads
   only what the home already holds. The CLI process has no seeded peer
   address, unlike the running wallet, which starts with the witness's ticket.
   The story runs the first sync through the UI and passes `--peer` to the CLI.
@@ -495,7 +495,7 @@ docker/compose.dns.yaml`, run from the repository root.
 - "A lookup running during a sync reads the previous generation whole" is only
   smoke-checked here: the spec fires one lookup beside one sync and asserts it
   answers from one of the two generations. The outcome itself is pinned by the
-  generation-swap unit tests in `crates/mabel-node/src/graph/tests.rs`.
+  generation-swap unit tests in `crates/hearsay-node/src/graph/tests.rs`.
 - Payload tag 17 is asserted through its document spelling: the ledger route
   reports `payload_kind: "profile_update"`, which is the tag as every JSON
   surface renders it.

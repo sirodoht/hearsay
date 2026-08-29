@@ -1,6 +1,6 @@
 # Contracts
 
-The frozen wire contract between the node HTTP API, the `mabel --json`
+The frozen wire contract between the node HTTP API, the `hearsay --json`
 output and the UI. There is one router and every node serves it (proposal 006
 section 8), so one set of fixtures describes every node. UI, CLI and HTTP work
 proceeds in parallel against these fixtures instead of against each other.
@@ -8,12 +8,12 @@ proceeds in parallel against these fixtures instead of against each other.
 The fixtures are normative. A response or a `--json` document that does not
 match the shape here is a bug in the node or the CLI, not in the fixture.
 Changing a fixture means updating every consumer in the same change: the
-axum handlers in `crates/mabel-node`, the renderers in `crates/mabel-cli`,
+axum handlers in `crates/hearsay-node`, the renderers in `crates/hearsay-cli`,
 and the types in `ui/`.
 
 Sources: proposal 001 sections 6, 9 and 10 plus its clarifications, decision
-012 (full words in names), `proto/mabel/v0/sync.proto` and
-`crates/mabel-node/src/config.rs`. Where this folder decides something those
+012 (full words in names), `proto/hearsay/v0/sync.proto` and
+`crates/hearsay-node/src/config.rs`. Where this folder decides something those
 do not settle, the decision is listed under "Decisions taken here".
 
 Proposal 003 amends the payload-table freeze below: that table was frozen
@@ -22,7 +22,7 @@ Proposal 003 sections 1 to 5 are the source for the profile, verification,
 contact, lookup and graph surfaces. Proposal 005 amends that row again with
 `email`, and is the source for the public email and for creation with a
 profile. Proposal 006 amends the table a third time with tags 18 and 19, and is
-the source for witness identities, endpoint advertisements, the `mabel://`
+the source for witness identities, endpoint advertisements, the `hearsay://`
 link, the resolve route and the one router of section 8.
 
 ## Index
@@ -58,45 +58,45 @@ link, the resolve route and the one router of section 8.
 | `http/wallet-post-trust-revoke.json` | `POST /api/trust/:event_id/revoke` |
 | `http/wallet-post-sync-push.json` | `POST /api/sync/push` |
 | `http/node-get-forks.json` | `GET /api/forks?ledger_id&offset&limit` |
-| `cli/identity-create.json` | `mabel identity create --json` |
-| `cli/identity-list.json` | `mabel identity list --json` |
-| `cli/identity-show.json` | `mabel identity show --json` |
-| `cli/identity-export.json` | `mabel identity export --json` |
-| `cli/identity-share.json` | `mabel identity share --json` |
-| `cli/identity-endpoints-replace.json` | `mabel identity endpoints replace --json` |
-| `cli/profile-replace.json` | `mabel profile replace --json` |
-| `cli/contact-set.json` | `mabel contact set --json` and `mabel contact show --json` |
-| `cli/graph-sync.json` | `mabel graph sync --json` and `mabel graph status --json` |
-| `cli/lookup.json` | `mabel lookup <identity_id> --from --json` |
-| `cli/trust-add.json` | `mabel trust add --json` |
-| `cli/trust-revoke.json` | `mabel trust revoke --json` |
-| `cli/trust-list.json` | `mabel trust list --json` |
-| `cli/witness-add.json` | `mabel witness add --json` |
-| `cli/witness-set-default.json` | `mabel witness set-default --json` |
-| `cli/membership-invite.json` | `mabel membership invite --json` |
-| `cli/membership-accept.json` | `mabel membership accept --json` |
-| `cli/membership-admit.json` | `mabel membership admit --json` |
-| `cli/membership-remove.json` | `mabel membership remove --json` |
-| `cli/membership-list.json` | `mabel membership list --json` |
-| `cli/sync-push.json` | `mabel sync push --json` |
-| `cli/sync-fetch.json` | `mabel sync fetch --json` |
-| `cli/node-id.json` | `mabel node id --json` |
-| `cli/node-ticket.json` | `mabel node ticket --json` |
-| `cli/serve.json` | `mabel serve --json` |
-| `cli/verify-trust.json` | `mabel verify trust --json` |
-| `cli/verify-ledger.json` | `mabel verify ledger --json` |
-| `cli/dev-seed.json` | `mabel dev seed --json` |
+| `cli/identity-create.json` | `hearsay identity create --json` |
+| `cli/identity-list.json` | `hearsay identity list --json` |
+| `cli/identity-show.json` | `hearsay identity show --json` |
+| `cli/identity-export.json` | `hearsay identity export --json` |
+| `cli/identity-share.json` | `hearsay identity share --json` |
+| `cli/identity-endpoints-replace.json` | `hearsay identity endpoints replace --json` |
+| `cli/profile-replace.json` | `hearsay profile replace --json` |
+| `cli/contact-set.json` | `hearsay contact set --json` and `hearsay contact show --json` |
+| `cli/graph-sync.json` | `hearsay graph sync --json` and `hearsay graph status --json` |
+| `cli/lookup.json` | `hearsay lookup <identity_id> --from --json` |
+| `cli/trust-add.json` | `hearsay trust add --json` |
+| `cli/trust-revoke.json` | `hearsay trust revoke --json` |
+| `cli/trust-list.json` | `hearsay trust list --json` |
+| `cli/witness-add.json` | `hearsay witness add --json` |
+| `cli/witness-set-default.json` | `hearsay witness set-default --json` |
+| `cli/membership-invite.json` | `hearsay membership invite --json` |
+| `cli/membership-accept.json` | `hearsay membership accept --json` |
+| `cli/membership-admit.json` | `hearsay membership admit --json` |
+| `cli/membership-remove.json` | `hearsay membership remove --json` |
+| `cli/membership-list.json` | `hearsay membership list --json` |
+| `cli/sync-push.json` | `hearsay sync push --json` |
+| `cli/sync-fetch.json` | `hearsay sync fetch --json` |
+| `cli/node-id.json` | `hearsay node id --json` |
+| `cli/node-ticket.json` | `hearsay node ticket --json` |
+| `cli/serve.json` | `hearsay serve --json` |
+| `cli/verify-trust.json` | `hearsay verify trust --json` |
+| `cli/verify-ledger.json` | `hearsay verify ledger --json` |
+| `cli/dev-seed.json` | `hearsay dev seed --json` |
 | `cli/errors.json` | the error envelope, one case per exit code and layer prefix, plus one per code 2 reason proposal 006 added |
 
-`mabel identity rotate` has no fixture: it exits 70 with the error envelope
-`cli/errors.json` already pins. `mabel serve` prints its document when the
+`hearsay identity rotate` has no fixture: it exits 70 with the error envelope
+`cli/errors.json` already pins. `hearsay serve` prints its document when the
 process stops, so its one case is the shutdown document, and the hidden aliases
 `wallet serve` and `witness run` print that same document: one command, one
 case (proposal 006 section 8).
 
 Six cases in `cli/errors.json` pin a `details.reason` rather than a code and a
 prefix: `no_local_signer`, `unresolvable_witness`, `endpoint_not_identity`,
-`conflicting_source`, `invalid_mabel_link` and `unknown_query_parameter`, all
+`conflicting_source`, `invalid_hearsay_link` and `unknown_query_parameter`, all
 code 2 with no prefix. Two of them exist on the HTTP surface alone, so their
 `command` names the request instead of a command line: `no_local_signer`, which
 a mutating route answers, and `unknown_query_parameter`, which needs a query
@@ -139,8 +139,8 @@ is case-insensitive. `node.json` on disk is the exception, because
 `iroh_base::EndpointId` serializes as hex there.
 
 Every document here carries the bare id. What a person reads carries the
-`mabel://` prefix instead: an identity id rendered on a screen or in a CLI text
-line reads `mabel://<id>`, and only an identity id does, so an endpoint id, a
+`hearsay://` prefix instead: an identity id rendered on a screen or in a CLI text
+line reads `hearsay://<id>`, and only an identity id does, so an endpoint id, a
 public key and an event id stay bare wherever they are shown (decision 019).
 The one place a prefix reaches a document is a rendered sentence a person is
 meant to read, which is the `statement` of a verification report and the
@@ -162,7 +162,7 @@ surface as standard RFC 4648 base64 with padding, in a field whose name ends
 `acceptance_base64`. Base32 spells ids because they are read aloud and
 compared by eye; a bundle carries up to 1 MiB, where base32 would cost 60% and
 base64 costs 33%. The bytes are the same bytes the file on disk holds, so
-`mabel membership invite --out acme.invitation` and the HTTP route hand out the
+`hearsay membership invite --out acme.invitation` and the HTTP route hand out the
 same artifact. Byte fields *inside* an event payload stay base32 like every
 other byte field. The base64 values in the fixtures are placeholders: a real
 artifact depends on keys the fixtures do not hold.
@@ -180,7 +180,7 @@ carries a human time, as RFC 3339 UTC.
 closed set is `person`, `organization`, `agent`, `service`. `POST
 /api/identities` mints `person` and `organization` alone, and a node that meets
 `agent` or `service` in input it cannot handle answers code 70. Three of the
-four appear in the fixtures: `mabel dev seed` mints its witness identity as a
+four appear in the fixtures: `hearsay dev seed` mints its witness identity as a
 `service`, which `cli/dev-seed.json` pins, because a witness is an identity
 like any other and no ledger rule reads the kind (proposal 006 section 1).
 `agent` appears in no fixture.
@@ -204,7 +204,7 @@ section 8).
 
 **Paging.** `offset`, `limit` and `more` on every paged route, echoed back in
 the response. `GET /api/identities/known` defaults `limit` to 100 and clamps it
-to 256, which is `MAX_LIST_LIMIT` in `mabel-net`. `?since=` is inclusive: the response starts at `seq == since`
+to 256, which is `MAX_LIST_LIMIT` in `hearsay-net`. `?since=` is inclusive: the response starts at `seq == since`
 (proposal 001, clarifications).
 
 ## The envelope
@@ -238,20 +238,20 @@ in `details` is specific to that reason. Consumers branch on `code` and
 
 ## Verification reports
 
-`mabel verify trust` and `mabel verify ledger` return these reports. There is
+`hearsay verify trust` and `hearsay verify ledger` return these reports. There is
 no HTTP route for them: proposal 004 removed `POST /api/verify` with the
 verify tab, and verification stays a CLI concern. Every report carries
 `source`, `head_seq`, `head_event` and `fetched_at_ms` (flag R, proposal 001
 section 6), plus `sources_queried`, and a rendered `statement`:
 
 ```
-valid as of seq 2 of mabel://<ledger id>, fetched from <endpoint id> at <RFC 3339>; no revocation up to seq 2
+valid as of seq 2 of hearsay://<ledger id>, fetched from <endpoint id> at <RFC 3339>; no revocation up to seq 2
 ```
 
 The revocation clause appears only in trust verification. It reads
 `no revocation up to seq N` when nothing was revoked, and
 `attestation <event id> revoked at seq M` for each revoked attestation
-otherwise. `mabel verify ledger` renders the same sentence without any
+otherwise. `hearsay verify ledger` renders the same sentence without any
 revocation clause.
 
 Trust reports also carry the flag-L sentence verbatim in `subject_control`:
@@ -273,14 +273,14 @@ A trust report names who signed the attestation it answers with, as
 matched and that key, so a delegate's signature is not read as the subject's
 (proposal 002 section 5). It is `null` when `trusted` is false.
 
-Partial validity is a failure, not a result: `mabel verify ledger` on a
+Partial validity is a failure, not a result: `hearsay verify ledger` on a
 chain that breaks part way exits 20 with the error envelope, and the report
 fields including `valid_to_seq` and `failed_at_seq` live in `details`.
 
 ## Shared documents
 
 **Identity document**, returned by `GET /api/identities`, `GET
-/api/identities/:identity_id`, `POST /api/identities` and `mabel identity
+/api/identities/:identity_id`, `POST /api/identities` and `hearsay identity
 list`: `identity_id`, `declared_kind`, `alias`, `created_at_ms`, `head_seq`,
 `head_event`, `event_count`, `witnesses`, `endpoints`, `witness_endpoints`,
 `trust`, `principals`, `open_invitation_count`, `profile`, `verification`,
@@ -318,7 +318,7 @@ no lookup stands behind the document, and they are separate words because a
 row carries the status and nothing else: `unclaimed` is a profile that names
 no hostname, every other key `null`, and `unchecked` is a hostname this node
 has never looked up, with `checked_at_ms: null`, `stale: false` and a `detail`
-saying so. `unverified` is a verdict, a lookup that found no `mabel=` record
+saying so. `unverified` is a verdict, a lookup that found no `hearsay=` record
 at the label.
 
 No route turns `unchecked` into a lookup. Reading an identity is not asking to
@@ -337,7 +337,7 @@ note, updated_at_ms}` or `null`. It lives in `contacts/<identity_id>.json`,
 covers foreign identities as well as this node's own, and is never signed or
 synced.
 
-`mabel identity create --json` answers a narrower document, not this one:
+`hearsay identity create --json` answers a narrower document, not this one:
 `identity_id`, `declared_kind`, `alias`, `created_at_ms`, `inception_event`,
 `head_seq`, `head_event`, `profile`, `witnesses`, plus `active_key` and
 `reserve_commit` on a raw root. A ledger one event old advertises nothing and
@@ -369,7 +369,7 @@ before signing with code 20, `Policy error:` and reason
 `no_op_profile_update`, and the effect covers all three fields. An `email` the
 canonical scanner refuses answers code 10, `Schema error:` and reason
 `invalid_email`, the spelling `test-vectors/rejections/` uses for the same
-rule. `mabel profile replace` prints the before-and-after
+rule. `hearsay profile replace` prints the before-and-after
 diff and asks for confirmation unless `--yes` is given; with `--json` it
 requires `--yes` and otherwise exits 2 with reason `confirmation_required`.
 
@@ -560,7 +560,7 @@ raw-rooted ledger means signing as that identity, which is what the sentence
 says.
 
 **Membership document**, returned by `GET
-/api/identities/:identity_id/memberships` and by `mabel membership list
+/api/identities/:identity_id/memberships` and by `hearsay membership list
 --json`: `ledger_id`, `declared_kind`, `root`, `head_seq`, `head_event`,
 `principals` and `invitations`. Each invitation carries `invitation_event`,
 `invitation_seq`, `invitee`, `invitee_key`, `role` and `status` (`open`,
@@ -604,7 +604,7 @@ reviewer can overrule them cheaply, before consumers are written.
 - Public keys and endpoint ids render as base32 like ids, not as
   `iroh_base`'s hex. `node.json` keeps hex, so the HTTP layer converts.
 - `GET /api/node` calls the storage limit `storage_capacity`, and so does
-  `NodeConfig` in `crates/mabel-node/src/config.rs`: the config field was
+  `NodeConfig` in `crates/hearsay-node/src/config.rs`: the config field was
   renamed rather than mapped, and a `node.json` spelling it `storage_cap` is
   refused as an unknown field.
 - The witness JSON renames `LedgerSummary.ledger` to `ledger_id` and
@@ -623,7 +623,7 @@ reviewer can overrule them cheaply, before consumers are written.
   `host_not_loopback` and `origin_mismatch` messages the `http/*.json` fixtures
   pin are the default set, loopback alone. An operator who passes
   `--allow-host` widens both sets, and the message then lists what it accepts:
-  `Host header must be 127.0.0.1:9080, localhost:9080 or wallet.example`
+  `Host header must be 127.0.0.1:9180, localhost:9180 or wallet.example`
   (decision 018).
 - Codes 60 and 70 carry no layer prefix, since the six prefixes proposal 001
   lists map onto 10, 20, 30 and 50.
@@ -684,21 +684,21 @@ reviewer can overrule them cheaply, before consumers are written.
   `details.endpoints_tried`. A fetch that named a bare endpoint keeps
   `details.endpoint_id`, because that caller named an endpoint and no identity.
 - `GET /api/resolve?input=` takes one identity id, one hostname or one
-  `mabel://` link and says which it read in `input_kind` (`identity`,
+  `hearsay://` link and says which it read in `input_kind` (`identity`,
   `hostname` or `link`). It writes nothing: it never reads or fills the
   verification cache of proposal 003 section 2. Navigation is not
   verification, and a hostname typed into a search box is not a claim any
   ledger made. Its four statuses (`resolved`, `no_record`,
   `mismatched_records`, `unreachable`) are a separate vocabulary from the five
   of `verification.status`, and `status` is `null` on the two kinds that query
-  nothing. `endpoints` holds the link's hints, or the `mabel-endpoints=`
+  nothing. `endpoints` holds the link's hints, or the `hearsay-endpoints=`
   records at the label a hostname resolved to, sorted ascending by rendered
   base32. The route decodes `input` exactly once and the link grammar refuses
   percent-encoding, so `%252f` is refused with code 2 and reason
-  `invalid_mabel_link` rather than decoded twice; a repeated or unknown query
+  `invalid_hearsay_link` rather than decoded twice; a repeated or unknown query
   key is `unknown_query_parameter` (proposal 006 sections 6 and 7).
 - `POST /api/identities/:identity_id/fetch` answers the document
-  `contracts/cli/sync-fetch.json` pins for `mabel sync fetch --json`, because
+  `contracts/cli/sync-fetch.json` pins for `hearsay sync fetch --json`, because
   it is the same operation over the same wallet core. `from` names one endpoint
   and is a plain `CallerHint`: an endpoint this wallet has never heard of is
   dialled anyway, because a human named it for this request. `from_witness`
@@ -706,16 +706,16 @@ reviewer can overrule them cheaply, before consumers are written.
   section 5.1, with `unresolvable_witness` when this home can reach none of
   them. Both keys at once is code 2 and reason `conflicting_source`, before
   anything is dialled.
-- `mabel sync fetch` takes a third key the route does not: `--from-host
-  <hostname>` resolves the `mabel-endpoints=` records at `_mabel.<hostname>.`
+- `hearsay sync fetch` takes a third key the route does not: `--from-host
+  <hostname>` resolves the `hearsay-endpoints=` records at `_hearsay.<hostname>.`
   and dials them as `DnsEndpoint` sources, under row 1 of the applicability
   matrix, so the records are read only when the same response carries a
-  `mabel=` record that names an identity (proposal 006 section 6). It is
+  `hearsay=` record that names an identity (proposal 006 section 6). It is
   refused beside `--from` or `--from-witness` with `conflicting_source` and
   `details.parameter` naming `--from-host`, a value that is not a hostname is
   code 2 and reason `malformed_hostname`, and a zone that names no endpoint is
   code 2 and reason `unresolvable_hostname`.
-- `mabel witness add --endpoints <endpoint,...>` names endpoints for that call
+- `hearsay witness add --endpoints <endpoint,...>` names endpoints for that call
   alone: they are `CallerHint`s while the command resolves witness identities
   for the freshness query, and neither `node.json` nor `peers.json` records
   them (proposal 006 section 5.3). A link on `--witness` carries the same kind
@@ -725,7 +725,7 @@ reviewer can overrule them cheaply, before consumers are written.
 - `node.json.witnesses` holds `{identity, endpoints}` objects (proposal 006
   section 5.4). An array of 64-character hex endpoint ids is the
   pre-proposal-006 shape and fails to load, naming
-  `mabel witness set-default --witness <mabel-id> --endpoints <endpoint,...>`;
+  `hearsay witness set-default --witness <hearsay-id> --endpoints <endpoint,...>`;
   a bare 52-character identity id loads as an entry with no bootstrap
   endpoints. `peers.json` holds
   `{endpoint, first_seen_ms, last_success_ms, failures}` objects, at most 8 per
@@ -767,7 +767,7 @@ reviewer can overrule them cheaply, before consumers are written.
   one degree and Carol crawl-only at two. It pins no row with `degrees: null`,
   the contact note for an identity no crawl reached, because the fixture
   vocabulary holds no fourth foreign identity to name one with; the case is
-  covered in `crates/mabel-node/tests/profile_graph.rs`.
+  covered in `crates/hearsay-node/tests/profile_graph.rs`.
 - A route asked for an identity this home does not hold answers 404
   with reason `unknown_ledger`, detail key `ledger_id` and the message `this
   home holds no ledger <id>`. One spelling covers every route, the

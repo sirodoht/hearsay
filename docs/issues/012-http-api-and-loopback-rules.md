@@ -13,7 +13,7 @@ implemented concurrently with tickets 010, 011 and 013.
 
 ## Scope
 
-- Service traits in `crates/mabel-node/src/api/`, one per surface: node info,
+- Service traits in `crates/hearsay-node/src/api/`, one per surface: node info,
   wallet identity and trust, sync, verify, and the witness read side. The traits
   take and return the document types of the fixtures; handlers hold no node
   state and touch no storage directly. Tickets 010 and 011 implement them.
@@ -63,6 +63,6 @@ implemented concurrently with tickets 010, 011 and 013.
 
 1. Criterion 3 is superseded. The membership routes do not answer 501 with
    `code: 70`: ticket 021 implemented them, so they answer 200 with the frozen
-   documents (`crates/mabel-node/src/api/wallet.rs`, asserted by
+   documents (`crates/hearsay-node/src/api/wallet.rs`, asserted by
    `the_membership_routes_spell_memberships_and_answer_the_frozen_documents`).
    The box stays unticked because the criterion as written is false.

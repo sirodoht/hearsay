@@ -1,9 +1,9 @@
 {
-  "command": "mabel node id --json",
+  "command": "hearsay node id --json",
   "cases": [
     {
       "case": "endpoint-id",
-      "command": "mabel node id --json",
+      "command": "hearsay node id --json",
       "exit_code": 0,
       "document": {
         "ok": true,

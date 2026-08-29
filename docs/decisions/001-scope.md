@@ -4,7 +4,7 @@
 - Status: accepted
 - Source: product owner
 
-- Mabel is a proof of concept. It must run end-to-end, stay small, and stay
+- Hearsay is a proof of concept. It must run end-to-end, stay small, and stay
   clean. Do not build for production key custody.
 - Rust library ("core") that powers every node type: user wallet,
   organization handling, witness. One set of primitives shared by all.

@@ -16,7 +16,7 @@ import "./harness.css";
  * Nothing a user installs reaches this file. `ui/index.html` loads
  * `src/main.tsx`, which never imports the mocks, and only
  * `vite.harness.config.ts` has this directory as its root. For data in a real
- * node, run `mabel dev seed` against a real home instead.
+ * node, run `hearsay dev seed` against a real home instead.
  */
 async function startMocks() {
   try {

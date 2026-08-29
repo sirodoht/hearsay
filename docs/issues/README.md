@@ -34,7 +34,7 @@ milestone 10 and are deliberately not ticketed here.
 - [008-cli-local-commands.md](008-cli-local-commands.md): CLI skeleton, output
   and exit-code framework, `identity create --kind --founder`, trust, verify,
   `node id`. Depends on 001, 007. Done.
-- [009-mabel-net-sync-protocol.md](009-mabel-net-sync-protocol.md): ALPN,
+- [009-hearsay-net-sync-protocol.md](009-hearsay-net-sync-protocol.md): ALPN,
   client, `ProtocolHandler`, caps, loopback tests. Depends on 003. Done.
 - [010-witness-runtime.md](010-witness-runtime.md): admission, push semantics,
   fork records, `witness run`, the witness service trait. Depends on 006, 007,
@@ -59,7 +59,7 @@ milestone 10 and are deliberately not ticketed here.
 - [017-demo-script.md](017-demo-script.md): CLI demo over the compose
   topology. Depends on 015. Done.
 - [018-cli-membership-commands-and-artifacts.md](018-cli-membership-commands-and-artifacts.md):
-  `mabel membership invite|accept|admit|remove`, `identity export`, the three
+  `hearsay membership invite|accept|admit|remove`, `identity export`, the three
   file artifacts. Depends on 006, 008. Done.
 - [019-wallet-principals-and-verify-screens.md](019-wallet-principals-and-verify-screens.md):
   Principals panel, membership, sync and verify screens. Superseded by
@@ -77,7 +77,7 @@ milestone 10 and are deliberately not ticketed here.
   `no_op_profile_update` guard, golden and rejection vectors. Depends on none.
   Done.
 - [024-dns-hostname-verifier.md](024-dns-hostname-verifier.md): the `Resolver`
-  trait over `hickory-resolver`, the `_mabel.<hostname>` TXT rules, the five
+  trait over `hickory-resolver`, the `_hearsay.<hostname>` TXT rules, the five
   advisory statuses and the verification cache. Depends on 023. Done.
 - [025-trust-graph-crawler-and-store.md](025-trust-graph-crawler-and-store.md):
   the `LedgerFetcher` trait and source order, capped breadth-first crawl,
@@ -102,7 +102,7 @@ milestone 10 and are deliberately not ticketed here.
 - [031-admitted-controller-acts-from-own-home.md](031-admitted-controller-acts-from-own-home.md):
   a fetched ledger whose controller set names a local identity becomes
   actionable from that home. Depends on none. Done.
-- [032-topology-tooling-gaps.md](032-topology-tooling-gaps.md): `mabel node
+- [032-topology-tooling-gaps.md](032-topology-tooling-gaps.md): `hearsay node
   ticket`, settable node-wide witnesses, a second witness in compose,
   `peers.json` hints on push. Depends on none. Done.
 - [033-witness-set-and-endpoint-advertisement-payloads.md](033-witness-set-and-endpoint-advertisement-payloads.md):
@@ -120,15 +120,15 @@ milestone 10 and are deliberately not ticketed here.
   the visited-identity set, the 16-endpoint dial budget with its per-class caps
   and shared deadline, `peers.json` objects with cap, age-out and eviction, the
   `node.json` bootstrap endpoints. Depends on 034.
-- [036-mabel-links-and-dns-endpoint-hints.md](036-mabel-links-and-dns-endpoint-hints.md):
-  the `mabel://` grammar in core with vectors, the decode-once rule, the
-  `mabel-endpoints=` TXT key with discard-whole overflow and the applicability
-  matrix, `GET /api/resolve?input=`, `mabel identity share` with QR and file
+- [036-hearsay-links-and-dns-endpoint-hints.md](036-hearsay-links-and-dns-endpoint-hints.md):
+  the `hearsay://` grammar in core with vectors, the decode-once rule, the
+  `hearsay-endpoints=` TXT key with discard-whole overflow and the applicability
+  matrix, `GET /api/resolve?input=`, `hearsay identity share` with QR and file
   output. Depends on 033.
 - [037-one-router-and-one-store.md](037-one-router-and-one-store.md): `api::wallet`
   and `api::witness` merged, the two runtimes merged, `WalletReadStore` deleted
   for `node::LedgerStorage`, `/api/ledgers*` folded into the identity routes,
-  paging on `known`, the `holdings` segment, the `List` narrowing, `mabel serve`,
+  paging on `known`, the `holdings` segment, the `List` narrowing, `hearsay serve`,
   `role` recognised and ignored. Depends on 035, 036.
 - [038-fixtures-and-contracts.md](038-fixtures-and-contracts.md): the five
   removed, four renamed, three new and seventeen changed fixtures of the section
@@ -139,13 +139,13 @@ milestone 10 and are deliberately not ticketed here.
   the machines row and its two sentences, the share and machines actions with
   their consent text, the mock store and UI tests. Depends on 038.
 - [040-topology-and-stories.md](040-topology-and-stories.md): entrypoint witness
-  identity and advertisement, `MABEL_WITNESSES` as ids with endpoints, the third
+  identity and advertisement, `HEARSAY_WITNESSES` as ids with endpoints, the third
   published file, the compose overlays and zone files, four story rewrites and
   two new stories for a link with no witness and an endpoint rotation. Depends
   on 039.
-- [041-mabel-id-prefix.md](041-mabel-id-prefix.md): `mabel://` on every shown
+- [041-hearsay-id-prefix.md](041-hearsay-id-prefix.md): `hearsay://` on every shown
   identity id with bare ids on machine surfaces, id fields that take the
-  prefixed form, the `mabel-endpoints=` line on the handle screen, endpoints as
+  prefixed form, the `hearsay-endpoints=` line on the handle screen, endpoints as
   the one noun for advertised machines, a vendored `Tabs` used by the two
   filtered lists, identity card polish, and a named witness from `dev seed` and
   the compose entrypoint. Depends on 040.

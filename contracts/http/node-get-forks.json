@@ -37,7 +37,7 @@
             "subject": "2okqwhextnpkpmydrgrkk563vbehcklffwfzidxlh5dslawjmn6a"
           }
         },
-        "statement": "two distinct validly signed events exist at seq 3 of mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq, produced by whoever held signing authority there; this is evidence of equivocation or of a lost race between honest controllers"
+        "statement": "two distinct validly signed events exist at seq 3 of hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq, produced by whoever held signing authority there; this is evidence of equivocation or of a lost race between honest controllers"
       }
     ]
   },
@@ -59,7 +59,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "request rejected: Host header must be 127.0.0.1:9080 or localhost:9080",
+        "message": "request rejected: Host header must be 127.0.0.1:9180 or localhost:9180",
         "details": {
           "reason": "host_not_loopback",
           "host": "127.0.0.1:9999"

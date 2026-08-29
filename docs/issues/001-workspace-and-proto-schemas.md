@@ -5,12 +5,12 @@
 
 ## Goal
 
-`proto/mabel/v0/*.proto` carries the unified schema of proposal 002 section 7,
-`mabel-proto` generates from it, the golden and rejection vectors regenerate
+`proto/hearsay/v0/*.proto` carries the unified schema of proposal 002 section 7,
+`hearsay-proto` generates from it, the golden and rejection vectors regenerate
 under the new names, and the workspace passes fmt, clippy and tests. A refactor
 agent is implementing this now; this ticket records what a reviewer checks.
 
-The workspace layout, the dependency table, `mabel-proto`'s `build.rs` and the
+The workspace layout, the dependency table, `hearsay-proto`'s `build.rs` and the
 `iroh-base` key probe of proposal 001 section 7 are done and out of scope.
 
 ## Scope
@@ -24,9 +24,9 @@ The workspace layout, the dependency table, `mabel-proto`'s `build.rs` and the
   becomes `ledger_prefix`, `AcceptanceFile.sig` becomes `signature`. Parsing is
   ticket 006.
 - `sync.proto`: `LedgerSummary.kind` becomes `DeclaredKind declared_kind`, and
-  the `mabel-net` descriptor accepts enum values 3 and 4. Ticket 009 is already
+  the `hearsay-net` descriptor accepts enum values 3 and 4. Ticket 009 is already
   done, so this edit rides here.
-- `proto/mabel/v0/README.md` and the field table it carries: the inception and
+- `proto/hearsay/v0/README.md` and the field table it carries: the inception and
   `Org*` rows are replaced by proposal 002 section 8.
 - `test-vectors/`: all nine golden vectors regenerate. `05-org-inception`
   becomes `05-identity-root-inception`, `06` to `08` become the membership
@@ -52,8 +52,8 @@ covers the membership fold.
       `AcceptanceFile.signature`; `sync.proto` names `declared_kind`.
 - [x] The vector set carries the names above and regenerating twice produces
       byte-identical files.
-- [x] `mabel-proto` contains only `build.rs` and re-exports, and `cargo tree -p
-      mabel-core` lists neither `tokio` nor `iroh` proper.
+- [x] `hearsay-proto` contains only `build.rs` and re-exports, and `cargo tree -p
+      hearsay-core` lists neither `tokio` nor `iroh` proper.
 - [x] Root `README.md` contains both sentences verbatim.
 - [x] tests: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`
       and `cargo test --workspace` all pass.

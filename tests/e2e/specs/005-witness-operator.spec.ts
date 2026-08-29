@@ -7,7 +7,7 @@ import {
   dcSh,
   docker,
   json,
-  mabel,
+  hearsay,
   mustRun,
   removeExtras,
   run,
@@ -32,7 +32,7 @@ const HOLDINGS_NOTE =
 /** A 64-character hex endpoint id, which is the shape a pre-proposal-006 node.json holds. */
 const LEGACY_ENDPOINT = "9b7ba6acb9804b63ae69a67ed1ff1bc9ec7336f282757bfe1230cb5f8180eb0a";
 /** The volume the migration check builds and throws away. */
-const LEGACY_VOLUME = "mabel-legacy-home";
+const LEGACY_VOLUME = "hearsay-legacy-home";
 
 let page: Page;
 
@@ -50,7 +50,7 @@ test.beforeAll(async ({ browser }) => {
 
 test("step 1: story 004 steps 1 to 7, one record and one conflict", async () => {
   const holdsTheFork = async () => {
-    if (!containerRunning("mabel-alice-two")) {
+    if (!containerRunning("hearsay-alice-two")) {
       return false;
     }
     try {
@@ -73,8 +73,8 @@ test("step 1: story 004 steps 1 to 7, one record and one conflict", async () => 
   witnessTwoIdentity = witnessOf("witness-two").identity;
   // The machine that pushed alice's record to this witness: the second
   // machine's push of the conflicting branch was rejected, so it is alice's.
-  aliceNodeId = expectExit(mabel("alice", ["node", "id"]), 0).stdout.trim();
-  const identities = json(expectExit(mabel("alice", ["identity", "list", "--json"]), 0)).identities;
+  aliceNodeId = expectExit(hearsay("alice", ["node", "id"]), 0).stdout.trim();
+  const identities = json(expectExit(hearsay("alice", ["identity", "list", "--json"]), 0)).identities;
   aliceId = identities.find((identity: any) => identity.alias === "alice").identity_id;
 
   const held = await apiGet(WITNESS_URL, `/api/identities/${aliceId}`);
@@ -85,20 +85,20 @@ test("step 1: story 004 steps 1 to 7, one record and one conflict", async () => 
 
 test("step 2: five records on the witness, four person and one organization", async () => {
   createIdentityCli("alice", "erin");
-  orgId = createIdentityCli("alice", "mabel-demo-co", [
+  orgId = createIdentityCli("alice", "hearsay-demo-co", [
     "--kind",
     "organization",
     "--founder",
     "alice",
   ]);
-  for (const name of ["carol", "dave", "erin", "mabel-demo-co"]) {
+  for (const name of ["carol", "dave", "erin", "hearsay-demo-co"]) {
     // The set names the witness identity; the push dials the endpoint.
     expectExit(
-      mabel("alice", ["witness", "add", "--identity", name, "--witness", witnessIdentity]),
+      hearsay("alice", ["witness", "add", "--identity", name, "--witness", witnessIdentity]),
       0,
     );
     expectExit(
-      dcSh("alice", `mabel sync push --identity ${name} --peer "$(cat /shared/witness.ticket)"`),
+      dcSh("alice", `hearsay sync push --identity ${name} --peer "$(cat /shared/witness.ticket)"`),
       0,
     );
   }
@@ -267,7 +267,7 @@ test("step 10: the witness routes are gone and a stranger is still refused", asy
       "-X",
       method,
       "-H",
-      "Origin: http://127.0.0.1:9080",
+      "Origin: http://127.0.0.1:9180",
       "-H",
       "Content-Type: application/json",
       ...(method === "POST" ? ["--data", "{}"] : []),
@@ -284,7 +284,7 @@ test("step 10: the witness routes are gone and a stranger is still refused", asy
   expect(evil.body.code).toBe(2);
   expect(evil.body.details.reason).toBe("host_not_loopback");
   expect(evil.body.message).toBe(
-    "request rejected: Host header must be 127.0.0.1:9080 or localhost:9080",
+    "request rejected: Host header must be 127.0.0.1:9180 or localhost:9180",
   );
 
   const after = await apiGet(WITNESS_URL, "/api/identities/known?offset=0&limit=256");
@@ -314,7 +314,7 @@ test("step 11: an old home is refused, and the entrypoint's rewrite starts clean
   mustRun("docker", ["volume", "create", LEGACY_VOLUME]);
   const legacy = JSON.stringify({
     role: "witness",
-    http_bind: "0.0.0.0:9080",
+    http_bind: "0.0.0.0:9180",
     witnesses: [LEGACY_ENDPOINT],
     storage_capacity: 2147483648,
     relay: "disabled",
@@ -326,9 +326,9 @@ test("step 11: an old home is refused, and the entrypoint's rewrite starts clean
     `${LEGACY_VOLUME}:/data`,
     "--entrypoint",
     "sh",
-    "mabel:dev",
+    "hearsay:dev",
     "-c",
-    `mabel node id >/dev/null && printf '%s\\n' '${legacy}' > /data/node.json`,
+    `hearsay node id >/dev/null && printf '%s\\n' '${legacy}' > /data/node.json`,
   ]);
 
   // Started past the entrypoint, so nothing rewrites the file first.
@@ -338,8 +338,8 @@ test("step 11: an old home is refused, and the entrypoint's rewrite starts clean
     "--volume",
     `${LEGACY_VOLUME}:/data`,
     "--entrypoint",
-    "mabel",
-    "mabel:dev",
+    "hearsay",
+    "hearsay:dev",
     "serve",
     "--http",
     "127.0.0.1:9099",
@@ -353,15 +353,15 @@ test("step 11: an old home is refused, and the entrypoint's rewrite starts clean
   );
   // The message names the command that fixes it.
   expect(said).toContain(
-    "run mabel witness set-default --witness <mabel-id> --endpoints <endpoint,...>",
+    "run hearsay witness set-default --witness <hearsay-id> --endpoints <endpoint,...>",
   );
 
   // The compose entrypoint writes node.json on every start, before anything
   // loads it, so the same volume starts clean through the image's entrypoint.
-  const started = docker(["run", "--rm", "--volume", `${LEGACY_VOLUME}:/data`, "mabel:dev", "node", "id"]);
+  const started = docker(["run", "--rm", "--volume", `${LEGACY_VOLUME}:/data`, "hearsay:dev", "node", "id"]);
   expect(started.status, `${started.stdout}${started.stderr}`).toBe(0);
   const rewritten = json(
-    docker(["run", "--rm", "--volume", `${LEGACY_VOLUME}:/data`, "--entrypoint", "cat", "mabel:dev", "/data/node.json"]),
+    docker(["run", "--rm", "--volume", `${LEGACY_VOLUME}:/data`, "--entrypoint", "cat", "hearsay:dev", "/data/node.json"]),
   );
   expect(rewritten).not.toHaveProperty("role");
   expect(rewritten).not.toHaveProperty("accept_legacy_witness_config");
@@ -392,9 +392,9 @@ function splitResponse(response: string): [string, string] {
 
 test("step 12: the hand-started container and the topology come down", async () => {
   removeExtras();
-  expect(containerRunning("mabel-alice-two")).toBe(false);
-  expect(docker(["volume", "inspect", "mabel-alice-second"]).status).not.toBe(0);
+  expect(containerRunning("hearsay-alice-two")).toBe(false);
+  expect(docker(["volume", "inspect", "hearsay-alice-second"]).status).not.toBe(0);
   composeDown();
   // The second witness is a compose service now, so `down -v` removed it too.
-  expect(containerRunning("mabel-witness-two")).toBe(false);
+  expect(containerRunning("hearsay-witness-two")).toBe(false);
 });

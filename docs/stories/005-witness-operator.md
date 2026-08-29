@@ -14,7 +14,7 @@ proves an old home is refused rather than misread.
 ## Actors
 
 - witness one: compose service `witness`, API and UI on
-  `http://127.0.0.1:9080`. The node being inspected. It holds one identity, the
+  `http://127.0.0.1:9180`. The node being inspected. It holds one identity, the
   witness identity it minted on its first start, and keeps other people's
   records under it.
 - alice: a node holding alice's key, compose service `alice`, the source of
@@ -33,24 +33,24 @@ hand-started second machine, and step 12 tears both down.
 2. Give the witness five records to keep. Carol and dave exist in alice's home
    from story 004 but were never pushed:
    ```sh
-   dc exec -T alice mabel identity create --alias erin --kind person
-   dc exec -T alice mabel identity create --alias mabel-demo-co \
+   dc exec -T alice hearsay identity create --alias erin --kind person
+   dc exec -T alice hearsay identity create --alias hearsay-demo-co \
      --kind organization --founder alice
-   for name in carol dave erin mabel-demo-co; do
-     dc exec -T alice mabel witness add --identity "$name" --witness "$witness_identity"
-     dc exec -T alice sh -c 'mabel sync push --identity '"$name"' \
+   for name in carol dave erin hearsay-demo-co; do
+     dc exec -T alice hearsay witness add --identity "$name" --witness "$witness_identity"
+     dc exec -T alice sh -c 'hearsay sync push --identity '"$name"' \
        --peer "$(cat /shared/witness.ticket)"'
    done
    ```
    Record `org_id`. The witness now keeps five records, four `person` and one
    `organization`, none of which it can sign for.
 3. Read the node facts, on the route and on the page that draws them:
-   `curl -fsS http://127.0.0.1:9080/api/node`. Then open
-   `http://127.0.0.1:9080/wallet` and click `nav-node`. The nav is the same
+   `curl -fsS http://127.0.0.1:9180/api/node`. Then open
+   `http://127.0.0.1:9180/wallet` and click `nav-node`. The nav is the same
    three entries every node serves, `nav-wallet`, `nav-witnesses` and
    `nav-node`: a node that keeps other people's records is not a different
    program, and `nav-witness` does not exist.
-4. Open `http://127.0.0.1:9080/wallet`. `identity-cards` holds one card, the
+4. Open `http://127.0.0.1:9180/wallet`. `identity-cards` holds one card, the
    witness identity this home minted and signs for. Everything else it holds is
    a known identity, a record it has and does not control, so
    `known-identity-cards` holds five, under the standing note
@@ -61,8 +61,8 @@ hand-started second machine, and step 12 tears both down.
 6. Page that route. Paging is how a home with up to 10000 records is read, and
    the order is what makes it stable:
    ```sh
-   curl -fsS 'http://127.0.0.1:9080/api/identities/known?offset=0&limit=4'
-   curl -fsS 'http://127.0.0.1:9080/api/identities/known?offset=4&limit=4'
+   curl -fsS 'http://127.0.0.1:9180/api/identities/known?offset=0&limit=4'
+   curl -fsS 'http://127.0.0.1:9180/api/identities/known?offset=4&limit=4'
    ```
 7. Click `identity-card-link-<alice_id>` in the known list. It opens
    `/identities/<alice_id>`, the same identity page a wallet draws, because a
@@ -71,34 +71,34 @@ hand-started second machine, and step 12 tears both down.
    `event-expand-<seq>` to read the raw kind, the entry id and the payload. Then
    page the events on the route, which is where `since` and `limit` live:
    ```sh
-   curl -fsS 'http://127.0.0.1:9080/api/identities/'"$alice_id"'/ledger?since=2&limit=1'
+   curl -fsS 'http://127.0.0.1:9180/api/identities/'"$alice_id"'/ledger?since=2&limit=1'
    ```
 8. Read the conflict. `GET /api/forks` is the one route that reports one, on
    every node:
    ```sh
-   curl -fsS 'http://127.0.0.1:9080/api/forks?ledger_id='"$alice_id"
-   curl -fsS 'http://127.0.0.1:9080/api/forks?ledger_id='"$org_id"
-   curl -fsS 'http://127.0.0.1:9080/api/forks?offset=0&limit=64'
+   curl -fsS 'http://127.0.0.1:9180/api/forks?ledger_id='"$alice_id"
+   curl -fsS 'http://127.0.0.1:9180/api/forks?ledger_id='"$org_id"
+   curl -fsS 'http://127.0.0.1:9180/api/forks?offset=0&limit=64'
    ```
 9. Ask for the routes the witness screens used. Record the store first, so the
    "nothing changed" claim is checked rather than asserted:
     ```sh
-    curl -fsS 'http://127.0.0.1:9080/api/identities/known?offset=0&limit=256' > /tmp/before.json
-    curl -i http://127.0.0.1:9080/api/ledgers
-    curl -i -X POST -H 'Origin: http://127.0.0.1:9080' \
+    curl -fsS 'http://127.0.0.1:9180/api/identities/known?offset=0&limit=256' > /tmp/before.json
+    curl -i http://127.0.0.1:9180/api/ledgers
+    curl -i -X POST -H 'Origin: http://127.0.0.1:9180' \
       -H 'Content-Type: application/json' --data '{}' \
-      http://127.0.0.1:9080/api/ledgers
-    curl -i -H 'Host: evil.example' http://127.0.0.1:9080/api/node
-    curl -fsS 'http://127.0.0.1:9080/api/identities/known?offset=0&limit=256' > /tmp/after.json
+      http://127.0.0.1:9180/api/ledgers
+    curl -i -H 'Host: evil.example' http://127.0.0.1:9180/api/node
+    curl -fsS 'http://127.0.0.1:9180/api/identities/known?offset=0&limit=256' > /tmp/after.json
     ```
 10. Start a container on a home written before witnesses were identities. Its
     `node.json` carries a `role` line and a 64-character hex endpoint id under
     `witnesses`, which is the shape proposal 006 section 5.4 replaced:
     ```sh
-    docker volume create mabel-legacy-home
-    docker run --rm --volume mabel-legacy-home:/data --entrypoint sh mabel:dev -c \
-      'mabel node id >/dev/null && printf "%s\n" "{\"role\":\"witness\",\"witnesses\":[\"<64 hex>\"]}" > /data/node.json'
-    docker run --rm --volume mabel-legacy-home:/data --entrypoint mabel mabel:dev \
+    docker volume create hearsay-legacy-home
+    docker run --rm --volume hearsay-legacy-home:/data --entrypoint sh hearsay:dev -c \
+      'hearsay node id >/dev/null && printf "%s\n" "{\"role\":\"witness\",\"witnesses\":[\"<64 hex>\"]}" > /data/node.json'
+    docker run --rm --volume hearsay-legacy-home:/data --entrypoint hearsay hearsay:dev \
       serve --http 127.0.0.1:9099 --iroh-port 9098
     ```
     That second command starts past the entrypoint, so nothing rewrites the file
@@ -106,14 +106,14 @@ hand-started second machine, and step 12 tears both down.
 11. Start the same volume through the image's entrypoint, which writes
     `node.json` on every start before anything loads it:
     ```sh
-    docker run --rm --volume mabel-legacy-home:/data mabel:dev node id
-    docker run --rm --volume mabel-legacy-home:/data --entrypoint cat mabel:dev /data/node.json
-    docker volume rm -f mabel-legacy-home
+    docker run --rm --volume hearsay-legacy-home:/data hearsay:dev node id
+    docker run --rm --volume hearsay-legacy-home:/data --entrypoint cat hearsay:dev /data/node.json
+    docker volume rm -f hearsay-legacy-home
     ```
 12. Tear down what story 004 left running, then the topology:
     ```sh
-    docker rm -f mabel-alice-two
-    docker volume rm mabel-alice-second
+    docker rm -f hearsay-alice-two
+    docker volume rm hearsay-alice-second
     dc -f docker/compose.two-witnesses.yaml down -v
     ```
 
@@ -176,20 +176,20 @@ hand-started second machine, and step 12 tears both down.
   route at all for any method.
 - Step 9's third request answers HTTP 403 with `code: 2`, `details.reason ==
   "host_not_loopback"` and `message` exactly `request rejected: Host header
-  must be 127.0.0.1:9080 or localhost:9080`.
+  must be 127.0.0.1:9180 or localhost:9180`.
 - Nothing in step 9 changed the store: `/tmp/after.json` holds the same five
   rows as `/tmp/before.json`, with the same `head_seq` and `declared_kind` each,
   and `GET /api/forks` still answers one record with the same `kept.event_id`
   and `conflicting.event_id`.
 - Step 10 exits 10 and says what to run: `Schema error: node.json is not valid:
   node.json names the endpoint id <64 hex> under witnesses, which proposal 006
-  replaced with {"identity", "endpoints"} objects; run mabel witness set-default
-  --witness <mabel-id> --endpoints <endpoint,...>`. A hex endpoint id is 64
+  replaced with {"identity", "endpoints"} objects; run hearsay witness set-default
+  --witness <hearsay-id> --endpoints <endpoint,...>`. A hex endpoint id is 64
   characters and a base32 identity id is 52, so the loader tells the two apart
   and refuses rather than configuring a witness that is not one.
 - Step 11 exits 0, and the rewritten `node.json` carries no `role` key, no
   `accept_legacy_witness_config` key, `witnesses: []` and `witness_for: []`.
-  `mabel node id` reads `node.key` and not `node.json`, so it runs before the
+  `hearsay node id` reads `node.key` and not `node.json`, so it runs before the
   rewrite on a volume the old file would otherwise stop.
 
 ## Deviations

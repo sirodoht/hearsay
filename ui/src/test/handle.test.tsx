@@ -26,7 +26,7 @@ describe("the handle action", () => {
     );
     const record = screen.getByTestId("handle-panel").querySelector("[data-value]");
     expect(record?.getAttribute("data-value")).toBe(
-      `_mabel.alice.example. IN TXT "mabel=${ALICE}"`,
+      `_hearsay.alice.example. IN TXT "hearsay=${ALICE}"`,
     );
   });
 
@@ -46,7 +46,7 @@ describe("the handle action", () => {
 
   // The second line of proposal 006 section 6, on the screen that asks for the
   // first one. The ids inside a record value stay bare: what goes in a zone file
-  // is the DNS grammar, and `mabel-endpoints=` is defined over bare ids.
+  // is the DNS grammar, and `hearsay-endpoints=` is defined over bare ids.
   it("shows the endpoints line beside the handle line once this identity advertises endpoints", async () => {
     server.use(
       http.get(`/api/identities/${ALICE}`, () =>
@@ -68,14 +68,14 @@ describe("the handle action", () => {
     // Both lines, in the order a zone file wants them, each one whole.
     expect(
       screen.getByTestId("handle-txt-record").querySelector("[data-value]"),
-    ).toHaveAttribute("data-value", `_mabel.alice.example. IN TXT "mabel=${ALICE}"`);
+    ).toHaveAttribute("data-value", `_hearsay.alice.example. IN TXT "hearsay=${ALICE}"`);
     expect(endpointsLine.querySelector("[data-value]")).toHaveAttribute(
       "data-value",
-      `_mabel.alice.example. IN TXT "mabel-endpoints=${WITNESS_MACHINE},${HINTED_MACHINE}"`,
+      `_hearsay.alice.example. IN TXT "hearsay-endpoints=${WITNESS_MACHINE},${HINTED_MACHINE}"`,
     );
     // Comma joined, no space, and no prefix on an id inside the record value.
     expect(endpointsLine.textContent).toContain(`${WITNESS_MACHINE},${HINTED_MACHINE}`);
-    expect(endpointsLine.textContent).not.toContain("mabel://");
+    expect(endpointsLine.textContent).not.toContain("hearsay://");
 
     // A sentence under each line saying what that line does, and a copy control
     // on each: a person adding these to a zone copies them one at a time.
@@ -102,7 +102,7 @@ describe("the handle action", () => {
 
     const record = screen.getByTestId("handle-panel").querySelector("[data-value]");
     expect(record?.getAttribute("data-value")).toBe(
-      `_mabel.acme.example. IN TXT "mabel=${ACME}"`,
+      `_hearsay.acme.example. IN TXT "hearsay=${ACME}"`,
     );
   });
 

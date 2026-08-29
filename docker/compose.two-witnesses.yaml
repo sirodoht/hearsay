@@ -7,9 +7,9 @@
 #     down -v
 #
 # witness-two is the same image and the same entrypoint as witness, on
-# 127.0.0.1:9083 and UDP 9073, publishing its ticket to the shared volume as
+# 127.0.0.1:9183 and UDP 9173, publishing its ticket to the shared volume as
 # /shared/witness-two.ticket, its machine id as /shared/witness-two.id and its
-# own Mabel id as /shared/witness-two.identity. Alice and bob wait for both
+# own Hearsay id as /shared/witness-two.identity. Alice and bob wait for both
 # tickets, start with both seeded as --peer and record both witness identities
 # in node.json, so a story can push one ledger at either witness with no --peer
 # of its own.
@@ -21,32 +21,32 @@
 
 services:
   witness-two:
-    image: mabel:dev
+    image: hearsay:dev
     build:
       context: ..
       dockerfile: docker/Dockerfile
     init: true
     stop_signal: SIGINT
     stop_grace_period: 5s
-    networks: [mabel]
-    container_name: mabel-witness-two
+    networks: [hearsay]
+    container_name: hearsay-witness-two
     environment:
-      MABEL_RELAY: disabled
-      MABEL_STORAGE_CAPACITY: "2147483648"
-      MABEL_ROLE: witness
-      MABEL_HTTP_BIND: 0.0.0.0:9083
-      MABEL_HTTP_PORT: "9083"
-      MABEL_IROH_PORT: "9073"
-      MABEL_PUBLISH_TICKET: /shared/witness-two
-    command: ["serve", "--http", "0.0.0.0:9083", "--iroh-port", "9073"]
+      HEARSAY_RELAY: disabled
+      HEARSAY_STORAGE_CAPACITY: "2147483648"
+      HEARSAY_ROLE: witness
+      HEARSAY_HTTP_BIND: 0.0.0.0:9183
+      HEARSAY_HTTP_PORT: "9183"
+      HEARSAY_IROH_PORT: "9173"
+      HEARSAY_PUBLISH_TICKET: /shared/witness-two
+    command: ["serve", "--http", "0.0.0.0:9183", "--iroh-port", "9173"]
     ports:
-      - "9083:9083/tcp"
-      - "9073:9073/udp"
+      - "9183:9183/tcp"
+      - "9173:9173/udp"
     volumes:
       - witness-two-data:/data
       - witness-ticket:/shared
     healthcheck:
-      test: ["CMD", "/usr/local/bin/mabel-healthcheck", "9083"]
+      test: ["CMD", "/usr/local/bin/hearsay-healthcheck", "9183"]
       interval: 2s
       timeout: 3s
       retries: 20
@@ -57,14 +57,14 @@ services:
       witness-two:
         condition: service_healthy
     environment:
-      MABEL_WAIT_FOR_TICKET: /shared/witness /shared/witness-two
+      HEARSAY_WAIT_FOR_TICKET: /shared/witness /shared/witness-two
 
   bob:
     depends_on:
       witness-two:
         condition: service_healthy
     environment:
-      MABEL_WAIT_FOR_TICKET: /shared/witness /shared/witness-two
+      HEARSAY_WAIT_FOR_TICKET: /shared/witness /shared/witness-two
 
 volumes:
   witness-two-data:

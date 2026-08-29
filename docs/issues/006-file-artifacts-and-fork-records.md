@@ -5,7 +5,7 @@
 
 ## Goal
 
-`mabel-core` parses the three file artifacts of proposal 001 section 3.8 under
+`hearsay-core` parses the three file artifacts of proposal 001 section 3.8 under
 their size caps and exposes the shared fork-record validation function that
 section 5 requires of the witness and of any reader.
 
@@ -17,7 +17,7 @@ section 5 requires of the witness and of any reader.
   pitfall 7). `AcceptanceFile` carries `signature`, not `sig` (proposal 002
   section 7).
 - `InvitationBundle` verification: fold `ledger_prefix` from inception, locate
-  the named invitation, and return the summary `mabel membership accept`
+  the named invitation, and return the summary `hearsay membership accept`
   displays without signing anything. The summary carries the ledger's root
   variant, its current controllers and the offered role, and flags an offer of
   `CONTROLLER` on a raw-rooted ledger (proposal 002 section 4, accept surface).

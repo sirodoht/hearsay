@@ -34,7 +34,7 @@ comparison rules of proposal 001 section 3.7.
   the `author_key` and the principal identity it matched, in the text output and
   as `signing_principal` in `--json` (proposal 002 section 5), so a delegate's
   signature is never attributed to the ledger subject.
-- The wallet sync and verify service traits in `crates/mabel-node/src/api/`,
+- The wallet sync and verify service traits in `crates/hearsay-node/src/api/`,
   implemented over this code so ticket 012 drops its stub for `POST /sync/push`
   and `POST /verify`.
 

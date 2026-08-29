@@ -8,7 +8,7 @@ import {
   dc,
   docker,
   json,
-  mabel,
+  hearsay,
   mustRun,
   removeExtras,
   resetTopology,
@@ -21,8 +21,8 @@ import { createIdentity, identifier, openAction, searchIdentity } from "../lib/u
 test.describe.configure({ mode: "serial" });
 
 /** The home this story starts by hand: a wallet with no witness at all. */
-const DANA = "mabel-dana";
-const DANA_URL = "http://127.0.0.1:9085";
+const DANA = "hearsay-dana";
+const DANA_URL = "http://127.0.0.1:9185";
 
 /** What publishing an endpoint puts in front of a person, once per home. */
 const CONSENT = [
@@ -33,7 +33,7 @@ const CONSENT = [
 
 /** What handing the link over gives away, said on the panel that makes one. */
 const DISCLOSURE = [
-  "The link carries this identity's Mabel ID, which anyone holding it can read.",
+  "The link carries this identity's Hearsay ID, which anyone holding it can read.",
   "It carries the endpoints that answer for this identity, so whoever has it can dial them directly.",
   "Whoever uses it asks those endpoints for this record, which tells them this home's network address.",
 ];
@@ -54,7 +54,7 @@ test.beforeAll(async ({ browser }) => {
 
 test("step 1: the topology from nothing, and an identity in bob's wallet", async () => {
   resetTopology();
-  bobNodeId = expectExit(mabel("bob", ["node", "id"]), 0).stdout.trim();
+  bobNodeId = expectExit(hearsay("bob", ["node", "id"]), 0).stdout.trim();
   expect(bobNodeId).toMatch(BASE32_ID);
 
   await bobPage.goto(`${BOB_URL}/wallet`);
@@ -111,13 +111,13 @@ test("step 3: the link bob hands over names him and that endpoint", async () => 
   await openAction(bobPage, "action-share");
   await expect(bobPage.getByTestId("share-panel")).toBeVisible();
   link = await identifier(bobPage, "share-panel");
-  expect(link).toBe(`mabel://${bobId}?endpoints=${bobNodeId}`);
+  expect(link).toBe(`hearsay://${bobId}?endpoints=${bobNodeId}`);
   await expect(bobPage.getByTestId("share-machine-count")).toHaveText("The link names 1 endpoint.");
   // The same string as a square to scan, and as a file to hand over.
   await expect(bobPage.getByTestId("share-qr")).toBeVisible();
   await expect(bobPage.getByTestId("share-download")).toHaveAttribute(
     "download",
-    `${bobId.slice(0, 8)}.mabel`,
+    `${bobId.slice(0, 8)}.hearsay`,
   );
   for (const sentence of DISCLOSURE) {
     await expect(bobPage.getByTestId("share-disclosure")).toContainText(sentence);
@@ -125,7 +125,7 @@ test("step 3: the link bob hands over names him and that endpoint", async () => 
 
   // The CLI builds the same link from the same record, which is what a person
   // without a browser hands over.
-  const shared = json(expectExit(mabel("bob", ["identity", "share", "bob", "--json"]), 0));
+  const shared = json(expectExit(hearsay("bob", ["identity", "share", "bob", "--json"]), 0));
   expect(shared.link).toBe(link);
   expect(shared.endpoints).toEqual([bobNodeId]);
   expect(shared.endpoints_from).toBe("advertised");
@@ -133,13 +133,13 @@ test("step 3: the link bob hands over names him and that endpoint", async () => 
   // The address to route to that endpoint is not on any ledger and never will
   // be, so it travels the way the first one always does: as a ticket, out of
   // band (proposal 006 section 5.4).
-  bobTicket = expectExit(mabel("bob", ["node", "ticket", "--port", "9072"]), 0).stdout.trim();
+  bobTicket = expectExit(hearsay("bob", ["node", "ticket", "--port", "9172"]), 0).stdout.trim();
   expect(bobTicket.length).toBeGreaterThan(0);
 });
 
 test("step 4: every witness stops, and a home with none of them starts", async () => {
   expectExit(dc(["stop", "witness"]), 0);
-  expect(containerRunning("mabel-witness")).toBe(false);
+  expect(containerRunning("hearsay-witness")).toBe(false);
   // Nothing in this topology witnesses for anybody now.
   const answered = await fetch(`${WITNESS_URL}/api/node`).then(
     () => true,
@@ -147,30 +147,30 @@ test("step 4: every witness stops, and a home with none of them starts", async (
   );
   expect(answered).toBe(false);
 
-  mustRun("docker", ["volume", "create", "mabel-dana-home"]);
+  mustRun("docker", ["volume", "create", "hearsay-dana-home"]);
   mustRun("docker", [
     "run",
     "-d",
     "--name",
     DANA,
     "--network",
-    "mabel_mabel",
+    "hearsay_hearsay",
     "--volume",
-    "mabel-dana-home:/data",
+    "hearsay-dana-home:/data",
     "--env",
-    "MABEL_RELAY=disabled",
+    "HEARSAY_RELAY=disabled",
     "--env",
-    "MABEL_HTTP_BIND=0.0.0.0:9085",
+    "HEARSAY_HTTP_BIND=0.0.0.0:9185",
     "--env",
-    "MABEL_IROH_PORT=9075",
+    "HEARSAY_IROH_PORT=9175",
     "--publish",
-    "9085:9085",
-    "mabel:dev",
+    "9185:9185",
+    "hearsay:dev",
     "serve",
     "--http",
-    "0.0.0.0:9085",
+    "0.0.0.0:9185",
     "--iroh-port",
-    "9075",
+    "9175",
     // The one thing this home is told: how to route to bob's endpoint.
     "--peer",
     bobTicket,
@@ -235,7 +235,7 @@ test("step 6: the fetch lands with no witness in the topology", async () => {
 
   // Still no witness anywhere: the witness container is stopped and this home
   // never had one configured.
-  expect(containerRunning("mabel-witness")).toBe(false);
+  expect(containerRunning("hearsay-witness")).toBe(false);
   const node = await apiGet(DANA_URL, "/api/node");
   expect(node.body.ledger_count).toBe(1);
   expect(node.body.identity_count).toBe(0);
@@ -247,7 +247,7 @@ test("step 6: the fetch lands with no witness in the topology", async () => {
 
 test("step 7: the borrowed home and the topology come down", async () => {
   docker(["rm", "-f", DANA]);
-  docker(["volume", "rm", "-f", "mabel-dana-home"]);
+  docker(["volume", "rm", "-f", "hearsay-dana-home"]);
   expect(containerRunning(DANA)).toBe(false);
   removeExtras();
   composeDown();

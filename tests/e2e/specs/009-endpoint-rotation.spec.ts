@@ -9,7 +9,7 @@ import {
   dcSh,
   docker,
   json,
-  mabel,
+  hearsay,
   mustRun,
   removeExtras,
   resetTopology,
@@ -23,11 +23,11 @@ import { identifier } from "../lib/ui";
 test.describe.configure({ mode: "serial" });
 
 /** The container holding the second endpoint the witness identity moves to. */
-const NEW_MACHINE = "mabel-witness-new";
+const NEW_MACHINE = "hearsay-witness-new";
 /** The client that holds the advertisement from before the rotation. */
-const NEW_MACHINE_URL = "http://127.0.0.1:9086";
-const CARLA = "mabel-carla";
-const CARLA_URL = "http://127.0.0.1:9087";
+const NEW_MACHINE_URL = "http://127.0.0.1:9186";
+const CARLA = "hearsay-carla";
+const CARLA_URL = "http://127.0.0.1:9187";
 
 /** The two sentences an endpoint row carries, in the words a reader gets. */
 const ON_OWN_RECORD = "This endpoint is listed on this identity's own record.";
@@ -72,46 +72,46 @@ test("step 1: one witness on one endpoint, and a record it keeps", async () => {
 
   aliceId = createIdentityCli("alice", "alice");
   expectExit(
-    mabel("alice", ["witness", "add", "--identity", "alice", "--witness", witnessIdentity]),
+    hearsay("alice", ["witness", "add", "--identity", "alice", "--witness", witnessIdentity]),
     0,
   );
   expectExit(
-    dcSh("alice", 'mabel sync push --identity alice --peer "$(cat /shared/witness.ticket)"'),
+    dcSh("alice", 'hearsay sync push --identity alice --peer "$(cat /shared/witness.ticket)"'),
     0,
   );
 });
 
 test("step 2: a client that holds only this advertisement", async () => {
-  mustRun("docker", ["volume", "create", "mabel-carla-home"]);
+  mustRun("docker", ["volume", "create", "hearsay-carla-home"]);
   mustRun("docker", [
     "run",
     "-d",
     "--name",
     CARLA,
     "--network",
-    "mabel_mabel",
+    "hearsay_hearsay",
     "--volume",
-    "mabel-carla-home:/data",
+    "hearsay-carla-home:/data",
     "--volume",
-    "mabel_witness-ticket:/shared:ro",
+    "hearsay_witness-ticket:/shared:ro",
     "--env",
-    "MABEL_RELAY=disabled",
+    "HEARSAY_RELAY=disabled",
     "--env",
-    "MABEL_HTTP_BIND=0.0.0.0:9087",
+    "HEARSAY_HTTP_BIND=0.0.0.0:9187",
     "--env",
-    "MABEL_IROH_PORT=9077",
+    "HEARSAY_IROH_PORT=9177",
     // The one bootstrap record this home ever gets: the ticket the witness
     // published, which is also what configures the witness in node.json.
     "--env",
-    "MABEL_WAIT_FOR_TICKET=/shared/witness",
+    "HEARSAY_WAIT_FOR_TICKET=/shared/witness",
     "--publish",
-    "9087:9087",
-    "mabel:dev",
+    "9187:9187",
+    "hearsay:dev",
     "serve",
     "--http",
-    "0.0.0.0:9087",
+    "0.0.0.0:9187",
     "--iroh-port",
-    "9077",
+    "9177",
   ]);
   await expect
     .poll(async () => await fetch(`${CARLA_URL}/api/node`).then((r) => r.ok, () => false), {
@@ -130,7 +130,7 @@ test("step 2: a client that holds only this advertisement", async () => {
   // holds is the one from before the rotation.
   inContainer(
     CARLA,
-    `mabel sync fetch ${witnessIdentity} --from ${oldEndpoint} --peer "$(cat /shared/witness.ticket)"`,
+    `hearsay sync fetch ${witnessIdentity} --from ${oldEndpoint} --peer "$(cat /shared/witness.ticket)"`,
   );
   const held = await apiGet(CARLA_URL, `/api/identities/${witnessIdentity}`);
   expect(held.body.identity.endpoints).toEqual([oldEndpoint]);
@@ -141,7 +141,7 @@ test("step 2: a client that holds only this advertisement", async () => {
   const fetched = json(
     inContainer(
       CARLA,
-      `mabel sync fetch ${aliceId} --from-witness ${witnessIdentity} --peer "$(cat /shared/witness.ticket)" --json`,
+      `hearsay sync fetch ${aliceId} --from-witness ${witnessIdentity} --peer "$(cat /shared/witness.ticket)" --json`,
     ),
   );
   expect(fetched.ledger_id).toBe(aliceId);
@@ -149,39 +149,39 @@ test("step 2: a client that holds only this advertisement", async () => {
 });
 
 test("step 3 (5.5 step 1): the new endpoint comes up and joins the fleet", async () => {
-  mustRun("docker", ["volume", "create", "mabel-witness-new-home"]);
+  mustRun("docker", ["volume", "create", "hearsay-witness-new-home"]);
   mustRun("docker", [
     "run",
     "-d",
     "--name",
     NEW_MACHINE,
     "--network",
-    "mabel_mabel",
+    "hearsay_hearsay",
     "--volume",
-    "mabel-witness-new-home:/data",
+    "hearsay-witness-new-home:/data",
     "--volume",
-    "mabel_witness-ticket:/shared",
+    "hearsay_witness-ticket:/shared",
     "--env",
-    "MABEL_RELAY=disabled",
+    "HEARSAY_RELAY=disabled",
     "--env",
-    "MABEL_HTTP_BIND=0.0.0.0:9086",
+    "HEARSAY_HTTP_BIND=0.0.0.0:9186",
     "--env",
-    "MABEL_IROH_PORT=9076",
+    "HEARSAY_IROH_PORT=9176",
     // An endpoint joining the fleet is told where the one already in it is, and
     // it publishes its own ticket, which is the out-of-band record step 3 of
     // section 5.5 has to hand over.
     "--env",
-    "MABEL_WAIT_FOR_TICKET=/shared/witness",
+    "HEARSAY_WAIT_FOR_TICKET=/shared/witness",
     "--env",
-    "MABEL_PUBLISH_TICKET=/shared/witness-new",
+    "HEARSAY_PUBLISH_TICKET=/shared/witness-new",
     "--publish",
-    "9086:9086",
-    "mabel:dev",
+    "9186:9186",
+    "hearsay:dev",
     "serve",
     "--http",
-    "0.0.0.0:9086",
+    "0.0.0.0:9186",
     "--iroh-port",
-    "9076",
+    "9176",
   ]);
   await expect
     .poll(
@@ -189,7 +189,7 @@ test("step 3 (5.5 step 1): the new endpoint comes up and joins the fleet", async
       { timeout: 60_000 },
     )
     .toBe(true);
-  newEndpoint = expectExit(docker(["exec", NEW_MACHINE, "mabel", "node", "id"]), 0).stdout.trim();
+  newEndpoint = expectExit(docker(["exec", NEW_MACHINE, "hearsay", "node", "id"]), 0).stdout.trim();
   expect(newEndpoint).toMatch(BASE32_ID);
   expect(newEndpoint).not.toBe(oldEndpoint);
   newTicket = inContainer(NEW_MACHINE, "cat /shared/witness-new.ticket").stdout.trim();
@@ -273,17 +273,17 @@ test("step 6 (5.5 step 4): the new endpoint alone, and the old one stops", async
   expect(onTheNewOne.body.identity.endpoints).toEqual([newEndpoint]);
 
   expectExit(dc(["stop", "witness"]), 0);
-  expect(containerRunning("mabel-witness")).toBe(false);
+  expect(containerRunning("hearsay-witness")).toBe(false);
 });
 
 test("step 7: the stale client reaches nothing", async () => {
   // Its copy of the witness names the old endpoint, its node.json names the old
   // endpoint, and the old endpoint is gone. The new advertisement sits on an
-  // endpoint it cannot dial, so it cannot learn the new one from inside mabel.
+  // endpoint it cannot dial, so it cannot learn the new one from inside hearsay.
   const refused = json(
     inContainer(
       CARLA,
-      `mabel sync fetch ${witnessIdentity} --from-witness ${witnessIdentity} --json`,
+      `hearsay sync fetch ${witnessIdentity} --from-witness ${witnessIdentity} --json`,
       30,
     ),
   );
@@ -295,7 +295,7 @@ test("step 7: the stale client reaches nothing", async () => {
   const alsoRefused = json(
     inContainer(
       CARLA,
-      `mabel sync fetch ${aliceId} --from-witness ${witnessIdentity} --json`,
+      `hearsay sync fetch ${aliceId} --from-witness ${witnessIdentity} --json`,
       30,
     ),
   );
@@ -313,7 +313,7 @@ test("step 8: a fresh record hands the new endpoint over, and the client lands",
   const fetched = json(
     inContainer(
       CARLA,
-      `mabel sync fetch ${witnessIdentity} --from ${newEndpoint} --peer "${newTicket}" --json`,
+      `hearsay sync fetch ${witnessIdentity} --from ${newEndpoint} --peer "${newTicket}" --json`,
     ),
   );
   expect(fetched.ledger_id).toBe(witnessIdentity);
@@ -328,7 +328,7 @@ test("step 8: a fresh record hands the new endpoint over, and the client lands",
   const through = json(
     inContainer(
       CARLA,
-      `mabel sync fetch ${aliceId} --from-witness ${witnessIdentity} --peer "${newTicket}" --json`,
+      `hearsay sync fetch ${aliceId} --from-witness ${witnessIdentity} --peer "${newTicket}" --json`,
     ),
   );
   expect(through.source).toBe(newEndpoint);

@@ -15,7 +15,7 @@ import { COPY_FAILED, copyText } from "@/lib/clipboard";
  */
 function keyFile(keys: IdentityKeysResponse): string {
   return [
-    "mabel identity keys",
+    "hearsay identity keys",
     "",
     `identity: ${keys.identity_id}`,
     "",
@@ -127,7 +127,7 @@ export function KeysPanel({ identityId }: { identityId: string }) {
           />
           <a
             href={`data:text/plain;charset=utf-8,${encodeURIComponent(keyFile(keys.data))}`}
-            download={`mabel-keys-${identityId.slice(0, 8)}.txt`}
+            download={`hearsay-keys-${identityId.slice(0, 8)}.txt`}
             data-testid="identity-keys-download"
             className="inline-flex min-h-9 items-center text-sm underline"
           >

@@ -1,14 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * One identity id as a person reads it, `mabel://<id>` (decision 019).
+ * One identity id as a person reads it, `hearsay://<id>` (decision 019).
  *
  * The prefix is display only, so this is for visible text and for CLI lines
  * outside `--json`. A `data-value`, an API document, a `--json` document and an
  * endpoint id all carry the bare 52 characters and never go through here.
  */
 export function shown(identityId: string): string {
-  return `mabel://${identityId}`;
+  return `hearsay://${identityId}`;
 }
 
 /**
@@ -28,7 +28,7 @@ export async function identifier(scope: Page | Locator, testId: string): Promise
 
 /**
  * The `Identifier` span inside one element, which is where `data-value` and
- * `data-truncated` sit. Round 6 of proposal 005 draws every Mabel ID on a card
+ * `data-truncated` sit. Round 6 of proposal 005 draws every Hearsay ID on a card
  * in full, so `data-truncated` is what a spec reads to pin that.
  */
 export function idSpan(scope: Page | Locator, testId: string): Locator {
@@ -138,7 +138,7 @@ export async function openIdentity(page: Page, base: string, identityId: string)
 /**
  * Opens any identity's page through the one search box on the wallet home. An
  * identity id navigates without asking the node anything; a handle or a
- * `mabel://` link is resolved through `GET /api/resolve?input=<input>` first,
+ * `hearsay://` link is resolved through `GET /api/resolve?input=<input>` first,
  * because the browser parses no link of its own (proposal 006 section 7).
  *
  * A link that names endpoints leaves them on the query string, so the fetch on
@@ -163,7 +163,7 @@ export async function searchIdentity(
 /**
  * Story 001 step 6: name one witness on this identity's chain.
  *
- * A witness is an identity, so the box takes its Mabel ID and the row it adds
+ * A witness is an identity, so the box takes its Hearsay ID and the row it adds
  * is the inline identity every other screen draws, linking to that identity's
  * own page (proposal 006 section 1).
  */
@@ -182,7 +182,7 @@ export async function addWitness(
   await expect(row).toBeVisible();
   // The card's title carries the link, whether that is the name the witness
   // publishes or the stand-in title a home that has not read its record draws.
-  // The id under it is written out whole: a Mabel ID is the only thing that
+  // The id under it is written out whole: a Hearsay ID is the only thing that
   // tells two identities apart.
   await expect(page.getByTestId(`witness-row-${witnessIdentity}-link`)).toBeVisible();
   await expect(row.locator("[data-value]")).toHaveAttribute("data-truncated", "false");

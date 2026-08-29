@@ -4,7 +4,7 @@
   "description": "An email encoded as an explicit empty string, which clearing must express by omitting the field.",
   "entry": "signed_event",
   "file": "95-profile-email-empty.json",
-  "input_hex": "0a7412208225a669a21ee244ba23bf4a1096ed5445a954ea01967150ccddee723635f1d1180122208225a669a21ee244ba23bf4a1096ed5445a954ea01967150ccddee723635f1d128e0a499ffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787378a01021a0012407d2531e624a59133aa7e179e1628b41366c6c5afb8949bc58f1314ab9f892f1fe354399df7ae07873ac4c066c6a1bcc3a55f2b3b993b6790b6531ac83342030f",
+  "input_hex": "0a74122065b11d9fcce8e89060aabf8e5636f0ade8b39e6b67ae636cbd0a241e5c4f0d001801222065b11d9fcce8e89060aabf8e5636f0ade8b39e6b67ae636cbd0a241e5c4f0d0028e0a499ffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787378a01021a00124057807de7a7af5ee73641c66b761c4ad34cc8ce5e88626e7c915532f838681160e103d03f0f836b4575e8d58f83e84d7c60e98067ed7f212d1318d538472e290d",
   "reason": "ProfileUpdate.email holds its proto3 default, which the canonical encoding omits",
   "rule": "005 empty means unset, expressed as absence"
 }

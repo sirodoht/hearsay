@@ -6,7 +6,7 @@
 ## Goal
 
 The three-step membership flow of proposal 002 section 6 runs end to end on one
-machine through files: `identity export`, `mabel membership invite`, `accept`
+machine through files: `identity export`, `hearsay membership invite`, `accept`
 and `admit`, plus removal and the principal display. It works on any ledger,
 raw-rooted or identity-rooted.
 

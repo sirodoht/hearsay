@@ -1,4 +1,4 @@
-# Iroh research for mabel
+# Iroh research for hearsay
 
 Researched 2026-08-23 against crates.io, docs.rs and the n0-computer GitHub
 repos. Everything below is from the current published sources, not from prior
@@ -83,7 +83,7 @@ Presets in `iroh::endpoint::presets`:
 - `Minimal`: only sets the rustls crypto provider. No relays, no lookup.
 - `N0`: the crypto provider, n0's default relays, plus a `PkarrPublisher`, a
   `PkarrResolver` and (outside browsers) a `DnsAddressLookup`, all pointed at
-  n0's `iroh.link` DNS server. This is what you want for mabel.
+  n0's `iroh.link` DNS server. This is what you want for hearsay.
 - `N0DisableRelay`: N0 minus relays.
 
 Note that `N0` publishes and resolves. Under test cfg or with the `test-utils`
@@ -135,12 +135,12 @@ impl ProtocolHandler for Echo {
 ```
 
 `connection.remote_id()` is the peer's `EndpointId`, authenticated by the QUIC
-TLS handshake. For mabel this is free authentication of the caller: a witness
+TLS handshake. For hearsay this is free authentication of the caller: a witness
 can check the pushing peer's `EndpointId` against the ledger's owner key without
 any extra challenge/response, provided the wallet's iroh secret key is the same
 ed25519 key as the ledger identity (iroh keys are ed25519, so this is possible).
 
-## 5. Recommended pattern for mabel's protocol
+## 5. Recommended pattern for hearsay's protocol
 
 Use a plain custom protocol over `open_bi`, one request per stream, postcard for
 framing. Reasons in section 7.
@@ -165,7 +165,7 @@ iroh = { version = "1.0.3", features = ["test-utils"] }
 tracing-subscriber = "0.3"
 ```
 
-Note `ed25519-dalek`: iroh 1.0.3 pins `>=3.0.0-rc.0,<4.0.0`. If mabel signs
+Note `ed25519-dalek`: iroh 1.0.3 pins `>=3.0.0-rc.0,<4.0.0`. If hearsay signs
 ledger events with dalek directly, match that range or you will get two
 incompatible `SigningKey` types in the dependency graph. Simpler option: reuse
 `iroh_base::SecretKey` / `PublicKey` for the ledger identity and never depend on
@@ -181,7 +181,7 @@ use iroh::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const ALPN: &[u8] = b"mabel/ledger/0";
+pub const ALPN: &[u8] = b"hearsay/ledger/0";
 
 #[derive(Debug, Serialize, Deserialize)]
 pub enum Request {
@@ -224,7 +224,7 @@ async fn read_msg<T: for<'de> Deserialize<'de>>(
 }
 ```
 
-Because mabel's ledgers are kilobytes, you can skip the length prefix entirely
+Because hearsay's ledgers are kilobytes, you can skip the length prefix entirely
 and lean on QUIC stream termination instead, which is what the echo and ping
 examples do: the client writes the request, calls `send.finish()`, and the
 server reads to EOF with a byte cap.
@@ -290,10 +290,10 @@ node identity.
 `EndpointId` alone**: the N0 preset installs `PkarrPublisher` (the endpoint
 publishes its own relay URL and addresses to n0's pkarr/DNS server at
 `iroh.link`) plus `DnsAddressLookup` and `PkarrResolver` on the resolving side.
-The only out-of-band data mabel needs is the 32-byte `EndpointId`, which
+The only out-of-band data hearsay needs is the 32-byte `EndpointId`, which
 base32-encodes to a 52-character string via `Display`/`FromStr`.
 
-That is the ideal shape for mabel: a witness list in config is just a list of
+That is the ideal shape for hearsay: a witness list in config is just a list of
 `EndpointId` strings, and `LedgerId` -> owner `EndpointId` needs no address
 plumbing at all.
 
@@ -326,7 +326,7 @@ Use a custom ALPN over `open_bi`. Concretely:
   mutable head, so a fetch by content hash cannot express "give me everything
   after seq N". You would end up building a pointer layer on top. It also drags
   in ~12 extra dependencies and is still 0.x.
-- **Not iroh-gossip.** Gossip is epidemic broadcast over a topic mesh. mabel's
+- **Not iroh-gossip.** Gossip is epidemic broadcast over a topic mesh. hearsay's
   topology is known and small: a wallet knows its witnesses, a reader knows the
   owner or a witness. Gossip gives you unordered best-effort delivery to a
   membership set you would have to bootstrap, plus a message size limit, plus no
@@ -350,7 +350,7 @@ anyone.
 
 Docker. The `docker/` directory in the iroh repo only ships images for
 `iroh-relay` and `iroh-dns-server`; there is no image for an application
-endpoint, so mabel builds its own. Practical points for containerized endpoints:
+endpoint, so hearsay builds its own. Practical points for containerized endpoints:
 
 - The endpoint binds a UDP socket. Publish it with `-p <port>/udp` and pass
   `.bind_addr(...)` with a fixed port so the mapping is stable, otherwise iroh

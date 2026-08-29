@@ -7,7 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { mabelId } from "@/lib/link";
+import { hearsayId } from "@/lib/link";
 import { formatTimestamp } from "@/lib/time";
 
 /**
@@ -53,7 +53,7 @@ const IDENTITY_PATHS: Record<string, string[][]> = {
 /** One value, or every value of one list, as a person reads an identity id. */
 function shownValue(value: unknown): unknown {
   if (typeof value === "string") {
-    return mabelId(value);
+    return hearsayId(value);
   }
   if (Array.isArray(value)) {
     return value.map(shownValue);

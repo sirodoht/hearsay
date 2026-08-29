@@ -175,7 +175,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "no identity here is named mabel://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq",
+        "message": "no identity here is named hearsay://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq",
         "details": {
           "reason": "unknown_from_identity",
           "parameter": "from",
@@ -188,7 +188,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "request rejected: Host header must be 127.0.0.1:9080 or localhost:9080",
+        "message": "request rejected: Host header must be 127.0.0.1:9180 or localhost:9180",
         "details": {
           "reason": "host_not_loopback",
           "host": "localhost.example"

@@ -141,11 +141,11 @@ export function IdentityInline({
   const id = (
     <Identifier
       value={identity.identity_id}
-      // A card has the width for the whole id, and a Mabel ID is the only thing
+      // A card has the width for the whole id, and a Hearsay ID is the only thing
       // that tells two identities apart: no card truncates one.
       full={shared || stacked || full}
-      copyLabel="Copy Mabel ID"
-      mabel
+      copyLabel="Copy Hearsay ID"
+      hearsay
     />
   );
 

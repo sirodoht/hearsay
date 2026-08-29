@@ -5,7 +5,7 @@
 
 ## Goal
 
-The wallet node checks a claimed hostname against a `_mabel.<hostname>` TXT
+The wallet node checks a claimed hostname against a `_hearsay.<hostname>` TXT
 record and caches an advisory verdict, per proposal 003 section 2. Witnesses
 never verify.
 
@@ -16,7 +16,7 @@ never verify.
   tests, so no test reaches the public internet.
 - Query construction and matching exactly as section 2 makes normative:
   absolute name with the root label, search list disabled, per-record
-  concatenation of character-strings, case-insensitive `mabel=` prefix, id
+  concatenation of character-strings, case-insensitive `hearsay=` prefix, id
   parsed by the existing codec, CNAME to at most four links.
 - The five statuses of section 2, all advisory and never gating ledger
   validity (decision 015).
@@ -27,7 +27,7 @@ never verify.
 - Re-check policy of section 2: the single-identity GET answers from cache and
   may start one background refresh; the list route is cache-only; the forced
   check waits. No background timer.
-- The verifier service trait in `crates/mabel-node/src/api/`, so ticket 026
+- The verifier service trait in `crates/hearsay-node/src/api/`, so ticket 026
   wires routes to it. The witness surface labels a hostname as claimed only.
 
 ## Acceptance criteria
@@ -37,8 +37,8 @@ never verify.
 - [ ] tests, with a stub resolver, one case per status: `verified`,
       `mismatched`, `unverified`, `unreachable` and `unclaimed`.
 - [ ] tests: character-strings within one record are concatenated and strings
-      across two records are not; a `MABEL=` prefix and a mixed-case id both
-      match; a non-`mabel=` record at the label yields `unverified`.
+      across two records are not; a `HEARSAY=` prefix and a mixed-case id both
+      match; a non-`hearsay=` record at the label yields `unverified`.
 - [ ] tests: a five-link CNAME chain, a CNAME loop, a timeout and a resolver
       error each yield `unreachable`.
 - [ ] tests: a cached entry whose `hostname` differs from the ledger's current

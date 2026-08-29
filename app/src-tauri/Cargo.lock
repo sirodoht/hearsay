@@ -2844,11 +2844,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "112b39cec0b298b6c1999fee3e31427f74f676e4cb9879ed1a121b43661a4154"
 
 [[package]]
-name = "mabel-app"
-version = "0.15.0"
+name = "hearsay-app"
+version = "0.1.0"
 dependencies = [
  "anyhow",
- "mabel-node",
+ "hearsay-node",
  "tauri",
  "tauri-build",
  "tempfile",
@@ -2858,33 +2858,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "mabel-core"
-version = "0.15.0"
+name = "hearsay-core"
+version = "0.1.0"
 dependencies = [
  "blake3",
  "data-encoding",
  "iroh-base",
- "mabel-proto",
+ "hearsay-proto",
  "serde",
  "thiserror 2.0.20",
 ]
 
 [[package]]
-name = "mabel-net"
-version = "0.15.0"
+name = "hearsay-net"
+version = "0.1.0"
 dependencies = [
  "iroh",
  "iroh-base",
  "iroh-tickets",
- "mabel-core",
+ "hearsay-core",
  "thiserror 2.0.20",
  "tokio",
  "tracing",
 ]
 
 [[package]]
-name = "mabel-node"
-version = "0.15.0"
+name = "hearsay-node"
+version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -2893,9 +2893,9 @@ dependencies = [
  "hickory-resolver",
  "iroh",
  "iroh-base",
- "mabel-core",
- "mabel-net",
- "mabel-proto",
+ "hearsay-core",
+ "hearsay-net",
+ "hearsay-proto",
  "percent-encoding",
  "rust-embed",
  "serde",
@@ -2908,8 +2908,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "mabel-proto"
-version = "0.15.0"
+name = "hearsay-proto"
+version = "0.1.0"
 dependencies = [
  "prost",
  "prost-build",

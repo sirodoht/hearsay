@@ -98,7 +98,7 @@ describe("the card's layout", () => {
     expect(screen.queryByTestId("identity-detail")).not.toBeInTheDocument();
 
     const heading = screen.getByTestId(`identity-card-name-${ALICE}`);
-    await user.click(within(heading).getByLabelText("Copy Mabel ID"));
+    await user.click(within(heading).getByLabelText("Copy Hearsay ID"));
 
     expect(screen.getByTestId("identity-cards")).toBeInTheDocument();
     expect(screen.queryByTestId("identity-detail")).not.toBeInTheDocument();
@@ -131,8 +131,8 @@ describe("the collapsed card", () => {
       `/identities/${ALICE}`,
     );
     const heading = screen.getByTestId(`identity-card-name-${ALICE}`);
-    expect(within(heading).getByLabelText("Copy Mabel ID")).toBeInTheDocument();
-    // A card has the room for the whole Mabel ID, and it draws all of it.
+    expect(within(heading).getByLabelText("Copy Hearsay ID")).toBeInTheDocument();
+    // A card has the room for the whole Hearsay ID, and it draws all of it.
     const id = heading.querySelector(`[data-value="${ALICE}"]`);
     expect(id).toHaveAttribute("data-truncated", "false");
     expect(id).toHaveTextContent(ALICE);

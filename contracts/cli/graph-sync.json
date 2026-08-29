@@ -1,9 +1,9 @@
 {
-  "command": "mabel graph sync --json",
+  "command": "hearsay graph sync --json",
   "cases": [
     {
       "case": "synchronized",
-      "command": "mabel graph sync --json",
+      "command": "hearsay graph sync --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -45,7 +45,7 @@
     },
     {
       "case": "status",
-      "command": "mabel graph status --json",
+      "command": "hearsay graph status --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -87,7 +87,7 @@
     },
     {
       "case": "never-synchronized",
-      "command": "mabel graph status --json",
+      "command": "hearsay graph status --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -96,7 +96,7 @@
     },
     {
       "case": "no-local-identity",
-      "command": "mabel graph sync --json",
+      "command": "hearsay graph sync --json",
       "exit_code": 2,
       "document": {
         "ok": false,

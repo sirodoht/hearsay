@@ -1,9 +1,9 @@
 {
-  "command": "mabel membership admit --ledger alice --by alice bob.acceptance --json",
+  "command": "hearsay membership admit --ledger alice --by alice bob.acceptance --json",
   "cases": [
     {
       "case": "admitted",
-      "command": "mabel membership admit --ledger alice --by alice bob.acceptance --json",
+      "command": "hearsay membership admit --ledger alice --by alice bob.acceptance --json",
       "exit_code": 0,
       "document": {
         "ok": true,

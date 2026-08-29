@@ -24,7 +24,7 @@ const HANDLE_CONSENT_SENTENCES = [
 
 /** The DNS line that makes a handle point back at this identity. */
 export function txtRecord(handle: string, identityId: string): string {
-  return `_mabel.${handle}. IN TXT "mabel=${identityId}"`;
+  return `_hearsay.${handle}. IN TXT "hearsay=${identityId}"`;
 }
 
 /**
@@ -32,11 +32,11 @@ export function txtRecord(handle: string, identityId: string): string {
  * order the identity published them (proposal 006 section 6).
  *
  * The ids inside a record value stay bare: what goes in a zone file is the DNS
- * grammar, not what a person reads, and `mabel=` and `mabel-endpoints=` are
+ * grammar, not what a person reads, and `hearsay=` and `hearsay-endpoints=` are
  * both defined over bare ids.
  */
 export function txtEndpointsRecord(handle: string, endpoints: string[]): string {
-  return `_mabel.${handle}. IN TXT "mabel-endpoints=${endpoints.join(",")}"`;
+  return `_hearsay.${handle}. IN TXT "hearsay-endpoints=${endpoints.join(",")}"`;
 }
 
 /** What each line does, in one sentence, under the line it describes. */

@@ -100,7 +100,7 @@ describe("the identity card list", () => {
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
     expect(screen.queryByTestId("identity-selector")).not.toBeInTheDocument();
-    expect(globalThis.localStorage.getItem("mabel.selected_identity")).toBeNull();
+    expect(globalThis.localStorage.getItem("hearsay.selected_identity")).toBeNull();
   });
 
   it("folds the create form away behind one button", async () => {
@@ -144,7 +144,7 @@ describe("the wallet search box", () => {
 
   it.each([
     ["nobody.example", "no_record", "names no identity"],
-    [MISMATCHED_HOSTNAME, "mismatched_records", "nothing it said is a Mabel ID"],
+    [MISMATCHED_HOSTNAME, "mismatched_records", "nothing it said is a Hearsay ID"],
     [UNREACHABLE_HOSTNAME, "unreachable", "gave no answer"],
   ])("says what the TXT lookup answered for %s", async (hostname, status, sentence) => {
     const { user } = renderApp("/wallet");
@@ -155,7 +155,7 @@ describe("the wallet search box", () => {
 
     const answer = await screen.findByTestId("wallet-search-status");
     expect(answer).toHaveAttribute("data-status", status);
-    expect(answer).toHaveTextContent(`_mabel.${hostname}.`);
+    expect(answer).toHaveTextContent(`_hearsay.${hostname}.`);
     expect(answer).toHaveTextContent(sentence);
     // Nothing navigated: the wallet is still the wallet.
     expect(screen.getByTestId("identity-cards")).toBeInTheDocument();

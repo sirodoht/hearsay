@@ -1,9 +1,9 @@
 {
-  "command": "mabel sync push --identity alice --json",
+  "command": "hearsay sync push --identity alice --json",
   "cases": [
     {
       "case": "every-witness-accepted",
-      "command": "mabel sync push --identity alice --json",
+      "command": "hearsay sync push --identity alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -37,7 +37,7 @@
     },
     {
       "case": "one-witness-unreachable",
-      "command": "mabel sync push --identity alice --json",
+      "command": "hearsay sync push --identity alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,

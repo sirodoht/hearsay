@@ -16,16 +16,16 @@ export const TWO_WITNESSES_COMPOSE_FILE = path.join(
 );
 
 /** The image both roles run, and the compose project's derived names. */
-export const IMAGE = "mabel:dev";
-export const NETWORK = "mabel_mabel";
-export const TICKET_VOLUME = "mabel_witness-ticket";
+export const IMAGE = "hearsay:dev";
+export const NETWORK = "hearsay_hearsay";
+export const TICKET_VOLUME = "hearsay_witness-ticket";
 
 /** Host ports, which equal container ports because of the loopback rules. */
-export const WITNESS_URL = "http://127.0.0.1:9080";
-export const ALICE_URL = "http://127.0.0.1:9081";
-export const BOB_URL = "http://127.0.0.1:9082";
-export const WITNESS_TWO_URL = "http://127.0.0.1:9083";
-export const ALICE_TWO_URL = "http://127.0.0.1:9084";
+export const WITNESS_URL = "http://127.0.0.1:9180";
+export const ALICE_URL = "http://127.0.0.1:9181";
+export const BOB_URL = "http://127.0.0.1:9182";
+export const WITNESS_TWO_URL = "http://127.0.0.1:9183";
+export const ALICE_TWO_URL = "http://127.0.0.1:9184";
 
 /**
  * The containers and volumes stories 004 to 009 start by hand. The second
@@ -34,16 +34,16 @@ export const ALICE_TWO_URL = "http://127.0.0.1:9084";
  * removes it.
  */
 export const EXTRA_CONTAINERS = [
-  "mabel-alice-two",
-  "mabel-dana",
-  "mabel-carla",
-  "mabel-witness-new",
+  "hearsay-alice-two",
+  "hearsay-dana",
+  "hearsay-carla",
+  "hearsay-witness-new",
 ];
 export const EXTRA_VOLUMES = [
-  "mabel-alice-second",
-  "mabel-dana-home",
-  "mabel-carla-home",
-  "mabel-witness-new-home",
+  "hearsay-alice-second",
+  "hearsay-dana-home",
+  "hearsay-carla-home",
+  "hearsay-witness-new-home",
 ];
 
 export interface RunResult {
@@ -106,9 +106,9 @@ export function dcExec(service: string, args: string[], timeoutMs = 60_000): Run
   return dc(["exec", "-T", service, ...args], timeoutMs);
 }
 
-/** `dc exec -T <service> mabel <args...>`. */
-export function mabel(service: string, args: string[], timeoutMs = 60_000): RunResult {
-  return dcExec(service, ["mabel", ...args], timeoutMs);
+/** `dc exec -T <service> hearsay <args...>`. */
+export function hearsay(service: string, args: string[], timeoutMs = 60_000): RunResult {
+  return dcExec(service, ["hearsay", ...args], timeoutMs);
 }
 
 /** `dc exec -T <service> sh -c <script>`, for the `$(cat /shared/...)` forms. */
@@ -143,7 +143,7 @@ export function verifier(args: string[], timeoutMs = 60_000): RunResult {
       "--volume",
       `${TICKET_VOLUME}:/shared:ro`,
       "--env",
-      "MABEL_WAIT_FOR_TICKET=/shared/witness",
+      "HEARSAY_WAIT_FOR_TICKET=/shared/witness",
       IMAGE,
       ...args,
     ],
@@ -216,13 +216,13 @@ export function composeDown(): void {
  * overlay, brought up in two phases and answering with the witness identity and
  * the endpoint that answers for it.
  *
- * Two phases because the wallets need `MABEL_WITNESSES`, and neither half of it
+ * Two phases because the wallets need `HEARSAY_WITNESSES`, and neither half of it
  * exists until the witness has started: the witness mints its identity and
  * advertises this container on it on its first start. The witness and the
  * resolver come up first, `/shared/witness.identity` and `/shared/witness.id`
- * are read, and the wallets start with `<mabel id>=<endpoint id>` in their
- * environment; compose interpolates it into the overlay's `MABEL_WITNESSES`,
- * the entrypoint runs `mabel witness set-default` with both halves, and the
+ * are read, and the wallets start with `<hearsay id>=<endpoint id>` in their
+ * environment; compose interpolates it into the overlay's `HEARSAY_WITNESSES`,
+ * the entrypoint runs `hearsay witness set-default` with both halves, and the
  * crawler's third source has somewhere to ask (proposal 006 section 5.4).
  *
  * No `--build`: both images are the ones global-setup built from committed
@@ -242,7 +242,7 @@ export function composeUpWithResolver(): Witness {
     endpointId: read("/shared/witness.id"),
   };
   mustRun("docker", ["compose", ...files, "up", "-d", "--wait"], 180_000, {
-    MABEL_WITNESSES: `${witness.identity}=${witness.endpointId}`,
+    HEARSAY_WITNESSES: `${witness.identity}=${witness.endpointId}`,
   });
   return witness;
 }
@@ -314,7 +314,7 @@ export function containerRunning(name: string): boolean {
  * the endpoint a wallet dials for it (proposal 006 sections 1 and 2).
  */
 export interface Witness {
-  /** The witness's Mabel id, which is what a `WitnessSet` records. */
+  /** The witness's Hearsay id, which is what a `WitnessSet` records. */
   identity: string;
   /** The Iroh endpoint id of the container answering for it. */
   endpointId: string;
@@ -355,7 +355,7 @@ export function carry(
   toContainer: string,
   toPath: string,
 ): void {
-  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "mabel-e2e-"));
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "hearsay-e2e-"));
   const hostPath = path.join(staging, path.basename(fromPath));
   try {
     mustRun("docker", ["cp", `${fromContainer}:${fromPath}`, hostPath]);
@@ -372,7 +372,7 @@ export function readFileBase64(container: string, filePath: string): string {
 
 /** Writes base64 bytes into a container as a file. */
 export function writeFileBase64(container: string, filePath: string, base64: string): void {
-  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "mabel-e2e-"));
+  const staging = fs.mkdtempSync(path.join(os.tmpdir(), "hearsay-e2e-"));
   const hostPath = path.join(staging, path.basename(filePath));
   try {
     fs.writeFileSync(hostPath, Buffer.from(base64, "base64"));

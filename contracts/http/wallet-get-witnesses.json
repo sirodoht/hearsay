@@ -48,7 +48,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "request rejected: Host header must be 127.0.0.1:9080 or localhost:9080",
+        "message": "request rejected: Host header must be 127.0.0.1:9180 or localhost:9180",
         "details": {
           "reason": "host_not_loopback",
           "host": "evil.example"

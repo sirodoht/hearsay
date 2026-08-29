@@ -1,9 +1,7 @@
 # Decisions
 
-Decision records from the product owner. They override anything a research
-doc or the hearsay reference implies. Hearsay (github.com/sirodoht/hearsay,
-cloned at /tmp/hearsay) is the reference project; mabel rebuilds its ideas
-without KERI.
+Decision records from the product owner. They override research notes,
+proposals, inherited documentation and implementation details.
 
 - [001-scope.md](001-scope.md): POC scope and deliverables.
 - [002-ledger.md](002-ledger.md): own minimal ledger, no KERI; event types;
@@ -41,9 +39,12 @@ Number 013 was used briefly and retired.
 - [018-explicit-exposure.md](018-explicit-exposure.md): a node answers
   loopback unless an operator names a host with `--allow-host`; the wallet has
   no authentication, so the operator owns the network boundary. Accepted.
-- [019-mabel-id-prefix.md](019-mabel-id-prefix.md): an identity id shown to a
-  person reads `mabel://<id>`; machine surfaces keep the bare id, and every
+- [019-hearsay-id-prefix.md](019-hearsay-id-prefix.md): an identity id shown to a
+  person reads `hearsay://<id>`; machine surfaces keep the bare id, and every
   field that takes an id takes the prefixed form too. Accepted.
 - [020-endpoints-not-machines.md](020-endpoints-not-machines.md): the machines
   an identity advertises are called endpoints in prose as well as on the wire,
   and "node" means the running program alone. Accepted.
+- [021-hearsay-fork.md](021-hearsay-fork.md): Hearsay is an independent,
+  incompatible fork with its own complete namespace and side-by-side runtime.
+  Accepted.

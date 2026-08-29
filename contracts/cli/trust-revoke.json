@@ -1,9 +1,9 @@
 {
-  "command": "mabel trust revoke --issuer alice --attestation 65cssg5tnr3gyxe2rwhsgqc3nct3pwg2bqxr2oxpelejuoorlsnq --json",
+  "command": "hearsay trust revoke --issuer alice --attestation 65cssg5tnr3gyxe2rwhsgqc3nct3pwg2bqxr2oxpelejuoorlsnq --json",
   "cases": [
     {
       "case": "revoked",
-      "command": "mabel trust revoke --issuer alice --attestation 65cssg5tnr3gyxe2rwhsgqc3nct3pwg2bqxr2oxpelejuoorlsnq --json",
+      "command": "hearsay trust revoke --issuer alice --attestation 65cssg5tnr3gyxe2rwhsgqc3nct3pwg2bqxr2oxpelejuoorlsnq --json",
       "exit_code": 0,
       "document": {
         "ok": true,

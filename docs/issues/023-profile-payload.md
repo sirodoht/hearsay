@@ -11,10 +11,10 @@ tag 17, validated, folded latest-wins, and appendable by any current
 
 ## Scope
 
-- `proto/mabel/v0/ledger.proto`: `ProfileUpdate { display_name = 1, hostname =
+- `proto/hearsay/v0/ledger.proto`: `ProfileUpdate { display_name = 1, hostname =
   2 }` at payload tag 17. Tags 18 and 19 stay unassigned; `reserved 20 to 29`
   stands.
-- Descriptor and field-table row in `crates/mabel-core/src/validate.rs`, with
+- Descriptor and field-table row in `crates/hearsay-core/src/validate.rs`, with
   the caps of section 1 (64 bytes, 246 bytes).
 - `FieldKind::String { max }` already exists and checks the byte cap and UTF-8,
   and `invalid_utf8` is already a `WireError`. This ticket adds the codepoint

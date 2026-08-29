@@ -57,7 +57,7 @@ pub fn run() {
             };
 
             WebviewWindowBuilder::new(&handle, MAIN_WINDOW, url)
-                .title("Mabel")
+                .title("Hearsay")
                 .inner_size(1100.0, 800.0)
                 .min_inner_size(420.0, 560.0)
                 .build()?;

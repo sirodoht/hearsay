@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mabel",
-  "version": "0.15.0",
-  "identifier": "dev.reamde.mabel",
+  "productName": "Hearsay",
+  "version": "0.1.0",
+  "identifier": "dev.reamde.hearsay",
   "build": {
     "frontendDist": "../dist"
   },

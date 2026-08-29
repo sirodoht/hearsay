@@ -77,24 +77,24 @@ describe("Identifier", () => {
   });
 
   it("shows an identity id with its prefix and keeps the bare id on data-value", () => {
-    host(<Identifier value={ALICE} mabel full />);
+    host(<Identifier value={ALICE} hearsay full />);
 
     // The helper above finds an identifier by its title, and a prefixed one
     // is titled with the prefix, so this reads the span directly.
     const value = screen.getByTestId("host").querySelector("[data-value]")!;
     // What a person reads names the system; what a path is built from does not
     // (decision 019).
-    expect(value).toHaveTextContent(`mabel://${ALICE}`);
+    expect(value).toHaveTextContent(`hearsay://${ALICE}`);
     expect(value).toHaveAttribute("data-value", ALICE);
-    expect(within(screen.getByTestId("host")).getByTitle(`mabel://${ALICE}`)).toBeInTheDocument();
+    expect(within(screen.getByTestId("host")).getByTitle(`hearsay://${ALICE}`)).toBeInTheDocument();
   });
 
   it("keeps the prefix whole and truncates only the id under it", () => {
-    host(<Identifier value={ALICE} mabel />);
+    host(<Identifier value={ALICE} hearsay />);
 
     // Splitting the shown string instead would spend the eight kept characters
-    // on `mabel://` and show none of the id.
-    expect(screen.getByText(`mabel://${PARTS.head}`)).toBeInTheDocument();
+    // on `hearsay://` and show none of the id.
+    expect(screen.getByText(`hearsay://${PARTS.head}`)).toBeInTheDocument();
     expect(screen.getByTestId("host").querySelector("[data-value]")).toHaveAttribute(
       "data-value",
       ALICE,
@@ -102,29 +102,29 @@ describe("Identifier", () => {
   });
 
   it("copies an identity id in the form it shows it", async () => {
-    const { user } = host(<Identifier value={ALICE} mabel copyLabel="Copy Mabel ID" />);
+    const { user } = host(<Identifier value={ALICE} hearsay copyLabel="Copy Hearsay ID" />);
 
-    await user.click(screen.getByRole("button", { name: "Copy Mabel ID" }));
+    await user.click(screen.getByRole("button", { name: "Copy Hearsay ID" }));
 
-    expect(await navigator.clipboard.readText()).toBe(`mabel://${ALICE}`);
+    expect(await navigator.clipboard.readText()).toBe(`hearsay://${ALICE}`);
   });
 
   it("copies the whole value and holds the confirmation, whatever the pointer does", async () => {
-    const { user } = host(<Identifier value={ALICE} copyLabel="Copy Mabel ID" />);
+    const { user } = host(<Identifier value={ALICE} copyLabel="Copy Hearsay ID" />);
 
-    await user.click(screen.getByRole("button", { name: "Copy Mabel ID" }));
+    await user.click(screen.getByRole("button", { name: "Copy Hearsay ID" }));
 
     expect(await navigator.clipboard.readText()).toBe(ALICE);
     // The label says what it copied, so a screen reader hears which of the ids
     // on a card the button took.
-    const copied = screen.getByRole("button", { name: "Copy Mabel ID: copied" });
+    const copied = screen.getByRole("button", { name: "Copy Hearsay ID: copied" });
     expect(copied).toHaveAttribute("data-copied", "true");
 
     // Leaving the button does not take the confirmation back: it holds for two
     // seconds and then goes.
     await user.click(screen.getByRole("button", { name: ALICE }));
 
-    expect(screen.getByRole("button", { name: "Copy Mabel ID: copied" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Copy Hearsay ID: copied" })).toHaveAttribute(
       "data-copied",
       "true",
     );

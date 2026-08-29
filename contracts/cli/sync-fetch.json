@@ -1,9 +1,9 @@
 {
-  "command": "mabel sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
+  "command": "hearsay sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
   "cases": [
     {
       "case": "whole-ledger-stored",
-      "command": "mabel sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
+      "command": "hearsay sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -19,7 +19,7 @@
     },
     {
       "case": "already-current",
-      "command": "mabel sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
+      "command": "hearsay sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -35,7 +35,7 @@
     },
     {
       "case": "locally-controlled",
-      "command": "mabel sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
+      "command": "hearsay sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -51,7 +51,7 @@
     },
     {
       "case": "from-a-hostname",
-      "command": "mabel sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from-host mabel.example --json",
+      "command": "hearsay sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from-host hearsay.example --json",
       "exit_code": 0,
       "document": {
         "ok": true,

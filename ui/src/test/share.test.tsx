@@ -21,8 +21,8 @@ describe("sharing an identity", () => {
     await screen.findByTestId("identity-actions");
     await openAction(user, "action-share");
 
-    // Alice's record names no machine yet, so the link is the Mabel ID alone.
-    const link = `mabel://${ALICE}`;
+    // Alice's record names no machine yet, so the link is the Hearsay ID alone.
+    const link = `hearsay://${ALICE}`;
     const panel = screen.getByTestId("share-panel");
     // The string itself, whole, with a control that copies it.
     expect(panel).toHaveTextContent(link);
@@ -31,13 +31,13 @@ describe("sharing an identity", () => {
     expect(screen.getByTestId("share-qr")).toHaveAttribute("data-value", link);
     // And as a file holding one line.
     const download = screen.getByTestId("share-download");
-    expect(download).toHaveAttribute("download", `${ALICE.slice(0, 8)}.mabel`);
+    expect(download).toHaveAttribute("download", `${ALICE.slice(0, 8)}.hearsay`);
     expect(download.getAttribute("href")).toBe(
       `data:text/plain;charset=utf-8,${encodeURIComponent(`${link}\n`)}`,
     );
 
     const disclosure = screen.getByTestId("share-disclosure");
-    expect(disclosure).toHaveTextContent("Mabel ID");
+    expect(disclosure).toHaveTextContent("Hearsay ID");
     expect(disclosure).toHaveTextContent("the endpoints that answer for this identity");
     expect(disclosure).toHaveTextContent("this home's network address");
     expect(screen.getByTestId("share-machine-count")).toHaveTextContent(
@@ -57,7 +57,7 @@ describe("sharing an identity", () => {
 
     await openAction(user, "action-share");
 
-    const link = `mabel://${ALICE}?endpoints=${machine}`;
+    const link = `hearsay://${ALICE}?endpoints=${machine}`;
     await waitFor(() =>
       expect(screen.getByTestId("share-qr")).toHaveAttribute("data-value", link),
     );
@@ -145,12 +145,12 @@ describe("a link pasted into the search box", () => {
         asked.push(url.searchParams.get("input") ?? "");
       }
     });
-    const link = `mabel://${UNSTORED_LEDGER}?endpoints=${WITNESS_MACHINE},${HINTED_MACHINE}`;
+    const link = `hearsay://${UNSTORED_LEDGER}?endpoints=${WITNESS_MACHINE},${HINTED_MACHINE}`;
     const { user } = renderApp("/wallet");
     await screen.findByTestId("wallet-search-input");
 
     expect(screen.getByTestId("wallet-search-form")).toHaveTextContent(
-      "Mabel ID, handle or link",
+      "Hearsay ID, handle or link",
     );
 
     await user.type(screen.getByTestId("wallet-search-input"), link);
@@ -171,7 +171,7 @@ describe("a link pasted into the search box", () => {
         sources.push(((await request.clone().json()) as { from: string | null }).from);
       }
     });
-    const link = `mabel://${UNSTORED_LEDGER}?endpoints=${WITNESS_MACHINE}`;
+    const link = `hearsay://${UNSTORED_LEDGER}?endpoints=${WITNESS_MACHINE}`;
     const { user } = renderApp("/wallet");
     await screen.findByTestId("wallet-search-input");
 
@@ -184,7 +184,7 @@ describe("a link pasted into the search box", () => {
     expect(sources).toEqual([WITNESS_MACHINE]);
   });
 
-  it("names no machine when a bare Mabel ID is pasted", async () => {
+  it("names no machine when a bare Hearsay ID is pasted", async () => {
     const { user } = renderApp("/wallet");
     await screen.findByTestId("wallet-search-input");
 

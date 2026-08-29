@@ -7,26 +7,26 @@
 A witness identity moves from one endpoint to another through the four steps of
 proposal 006 section 5.5, and a client that was never handed the out-of-band
 update reaches nothing once the old endpoint stops. It cannot learn the new
-endpoint from inside mabel, because the only copy of the new advertisement sits
+endpoint from inside hearsay, because the only copy of the new advertisement sits
 on an endpoint it cannot dial. Recovery is a fresh record, handed over the way
 the first one was.
 
 Every ledger event that named this witness still stands: a witness is named by
-its Mabel id, not by the endpoint behind it (proposal 006 section 1). What has to
+its Hearsay id, not by the endpoint behind it (proposal 006 section 1). What has to
 move is the reachability, and step 3 of section 5.5 is out of band by
 construction, because none of those records is on a ledger.
 
 ## Actors
 
 - the witness: compose service `witness`, API and UI on
-  `http://127.0.0.1:9080`. `witness_identity` is the Mabel id it witnesses for
+  `http://127.0.0.1:9180`. `witness_identity` is the Hearsay id it witnesses for
   and holds the keys of; `old_endpoint` is the container answering for it now.
-- the new endpoint: container `mabel-witness-new`, API on
-  `http://127.0.0.1:9086`, joining the fleet. It answers for the same witness
+- the new endpoint: container `hearsay-witness-new`, API on
+  `http://127.0.0.1:9186`, joining the fleet. It answers for the same witness
   identity and holds none of its keys, which is what a fleet is (proposal 006
   section 5.4).
-- carla: the stale client, container `mabel-carla`, API and UI on
-  `http://127.0.0.1:9087`. Its one bootstrap record is the ticket the witness
+- carla: the stale client, container `hearsay-carla`, API and UI on
+  `http://127.0.0.1:9187`. Its one bootstrap record is the ticket the witness
   published before the rotation.
 - alice: a node holding alice's key, compose service `alice`, whose record the
   witness keeps.
@@ -40,51 +40,51 @@ repository root.
    from `/shared/witness.identity` and `/shared/witness.id`. Alice creates an
    identity, names the witness identity on her chain and pushes:
    ```sh
-   dc exec -T alice mabel identity create --alias alice --kind person
-   dc exec -T alice mabel witness add --identity alice --witness "$witness_identity"
-   dc exec -T alice sh -c 'mabel sync push --identity alice \
+   dc exec -T alice hearsay identity create --alias alice --kind person
+   dc exec -T alice hearsay witness add --identity alice --witness "$witness_identity"
+   dc exec -T alice sh -c 'hearsay sync push --identity alice \
      --peer "$(cat /shared/witness.ticket)"'
    ```
 2. Start carla, with the witness's ticket as its only bootstrap record, and let
    it take its own copy of the witness's record:
    ```sh
-   docker volume create mabel-carla-home
-   docker run -d --name mabel-carla --network mabel_mabel \
-     --volume mabel-carla-home:/data --volume mabel_witness-ticket:/shared:ro \
-     --env MABEL_RELAY=disabled \
-     --env MABEL_HTTP_BIND=0.0.0.0:9087 --env MABEL_IROH_PORT=9077 \
-     --env MABEL_WAIT_FOR_TICKET=/shared/witness \
-     --publish 9087:9087 \
-     mabel:dev serve --http 0.0.0.0:9087 --iroh-port 9077
-   docker exec mabel-carla sh -c 'mabel sync fetch '"$witness_identity"' \
+   docker volume create hearsay-carla-home
+   docker run -d --name hearsay-carla --network hearsay_hearsay \
+     --volume hearsay-carla-home:/data --volume hearsay_witness-ticket:/shared:ro \
+     --env HEARSAY_RELAY=disabled \
+     --env HEARSAY_HTTP_BIND=0.0.0.0:9187 --env HEARSAY_IROH_PORT=9177 \
+     --env HEARSAY_WAIT_FOR_TICKET=/shared/witness \
+     --publish 9187:9187 \
+     hearsay:dev serve --http 0.0.0.0:9187 --iroh-port 9177
+   docker exec hearsay-carla sh -c 'hearsay sync fetch '"$witness_identity"' \
      --from '"$old_endpoint"' --peer "$(cat /shared/witness.ticket)"'
-   docker exec mabel-carla sh -c 'mabel sync fetch '"$alice_id"' \
+   docker exec hearsay-carla sh -c 'hearsay sync fetch '"$alice_id"' \
      --from-witness '"$witness_identity"' --peer "$(cat /shared/witness.ticket)"'
    ```
    The entrypoint read `/shared/witness.identity` beside `/shared/witness.id`
-   and ran `mabel witness set-default`, so carla's `node.json` names the witness
+   and ran `hearsay witness set-default`, so carla's `node.json` names the witness
    identity and the one endpoint that answers for it.
 3. Section 5.5 step 1: bring the new endpoint up and read its endpoint id. It is
    told where the endpoint already in the fleet is, and publishes a ticket of its
    own, which is the record step 3 of section 5.5 has to hand over:
    ```sh
-   docker volume create mabel-witness-new-home
-   docker run -d --name mabel-witness-new --network mabel_mabel \
-     --volume mabel-witness-new-home:/data --volume mabel_witness-ticket:/shared \
-     --env MABEL_RELAY=disabled \
-     --env MABEL_HTTP_BIND=0.0.0.0:9086 --env MABEL_IROH_PORT=9076 \
-     --env MABEL_WAIT_FOR_TICKET=/shared/witness \
-     --env MABEL_PUBLISH_TICKET=/shared/witness-new \
-     --publish 9086:9086 \
-     mabel:dev serve --http 0.0.0.0:9086 --iroh-port 9076
-   new_endpoint="$(docker exec mabel-witness-new mabel node id)"
-   new_ticket="$(docker exec mabel-witness-new cat /shared/witness-new.ticket)"
-   curl -sS -X POST -H 'Origin: http://127.0.0.1:9086' -H 'Content-Type: application/json' \
+   docker volume create hearsay-witness-new-home
+   docker run -d --name hearsay-witness-new --network hearsay_hearsay \
+     --volume hearsay-witness-new-home:/data --volume hearsay_witness-ticket:/shared \
+     --env HEARSAY_RELAY=disabled \
+     --env HEARSAY_HTTP_BIND=0.0.0.0:9186 --env HEARSAY_IROH_PORT=9176 \
+     --env HEARSAY_WAIT_FOR_TICKET=/shared/witness \
+     --env HEARSAY_PUBLISH_TICKET=/shared/witness-new \
+     --publish 9186:9186 \
+     hearsay:dev serve --http 0.0.0.0:9186 --iroh-port 9176
+   new_endpoint="$(docker exec hearsay-witness-new hearsay node id)"
+   new_ticket="$(docker exec hearsay-witness-new cat /shared/witness-new.ticket)"
+   curl -sS -X POST -H 'Origin: http://127.0.0.1:9186' -H 'Content-Type: application/json' \
      --data '{"from":"'"$old_endpoint"'"}' \
-     "http://127.0.0.1:9086/api/identities/$witness_identity/fetch"
-   curl -sS -X POST -H 'Origin: http://127.0.0.1:9086' -H 'Content-Type: application/json' \
+     "http://127.0.0.1:9186/api/identities/$witness_identity/fetch"
+   curl -sS -X POST -H 'Origin: http://127.0.0.1:9186' -H 'Content-Type: application/json' \
      --data '{"from":"'"$old_endpoint"'"}' \
-     "http://127.0.0.1:9086/api/identities/$alice_id/fetch"
+     "http://127.0.0.1:9186/api/identities/$alice_id/fetch"
    ```
    The fetches go through the new endpoint's own node rather than its CLI: a node
    serves what its own process wrote, so a copy written behind its back would
@@ -93,9 +93,9 @@ repository root.
    advertisement naming **both** endpoints. Whole replacement means the old one
    has to be repeated here or it is dropped in this step:
    ```sh
-   curl -sS -X POST -H 'Origin: http://127.0.0.1:9080' -H 'Content-Type: application/json' \
+   curl -sS -X POST -H 'Origin: http://127.0.0.1:9180' -H 'Content-Type: application/json' \
      --data '{"endpoints":["'"$old_endpoint"'","'"$new_endpoint"'"]}' \
-     "http://127.0.0.1:9080/api/identities/$witness_identity/endpoints"
+     "http://127.0.0.1:9180/api/identities/$witness_identity/endpoints"
    ```
 5. Section 5.5 step 3: update every bootstrap record that names the witness.
    This story does not: carla is the client nobody told. Its `node.json` still
@@ -105,50 +105,50 @@ repository root.
    advertisement names the new endpoint alone. The new endpoint takes that copy
    while the old one is still up, and then the old one stops:
    ```sh
-   curl -sS -X POST -H 'Origin: http://127.0.0.1:9080' -H 'Content-Type: application/json' \
+   curl -sS -X POST -H 'Origin: http://127.0.0.1:9180' -H 'Content-Type: application/json' \
      --data '{"endpoints":["'"$new_endpoint"'"]}' \
-     "http://127.0.0.1:9080/api/identities/$witness_identity/endpoints"
-   curl -sS -X POST -H 'Origin: http://127.0.0.1:9086' -H 'Content-Type: application/json' \
+     "http://127.0.0.1:9180/api/identities/$witness_identity/endpoints"
+   curl -sS -X POST -H 'Origin: http://127.0.0.1:9186' -H 'Content-Type: application/json' \
      --data '{"from":"'"$old_endpoint"'"}' \
-     "http://127.0.0.1:9086/api/identities/$witness_identity/fetch"
+     "http://127.0.0.1:9186/api/identities/$witness_identity/fetch"
    dc stop witness
    ```
 7. Carla reaches nothing:
    ```sh
-   docker exec mabel-carla mabel sync fetch "$witness_identity" \
+   docker exec hearsay-carla hearsay sync fetch "$witness_identity" \
      --from-witness "$witness_identity" --json
-   docker exec mabel-carla mabel sync fetch "$alice_id" \
+   docker exec hearsay-carla hearsay sync fetch "$alice_id" \
      --from-witness "$witness_identity" --json
    ```
 8. Recovery: hand carla the new ticket, out of band, the way the first one was
    handed over, and let it read the record that names the new endpoint:
    ```sh
-   docker exec mabel-carla mabel sync fetch "$witness_identity" \
+   docker exec hearsay-carla hearsay sync fetch "$witness_identity" \
      --from "$new_endpoint" --peer "$new_ticket" --json
-   docker exec mabel-carla mabel sync fetch "$alice_id" \
+   docker exec hearsay-carla hearsay sync fetch "$alice_id" \
      --from-witness "$witness_identity" --peer "$new_ticket" --json
    ```
-9. Read carla's screens: open `http://127.0.0.1:9087/identities/<witness_identity>`.
-10. Tear down: `docker rm -f mabel-carla mabel-witness-new`, `docker volume rm
-    mabel-carla-home mabel-witness-new-home`, then `dc down -v`.
+9. Read carla's screens: open `http://127.0.0.1:9187/identities/<witness_identity>`.
+10. Tear down: `docker rm -f hearsay-carla hearsay-witness-new`, `docker volume rm
+    hearsay-carla-home hearsay-witness-new-home`, then `dc down -v`.
 
 ## Verified outcomes
 
-- Step 1: `GET http://127.0.0.1:9080/api/identities/<witness_identity>` answers
+- Step 1: `GET http://127.0.0.1:9180/api/identities/<witness_identity>` answers
   `endpoints == [old_endpoint]` and `head_seq: 2`, and `GET /api/node` on the
   witness answers `witness_for` holding `{identity: <witness_identity>,
   advertised: true, reason: null}`: the container mints the identity and
   publishes itself on it on its first start. That chain is inception, then the
   display name the container publishes, then the advertisement, so its head sits
   at seq 2 and every position below moves with it.
-- Step 2: `GET http://127.0.0.1:9087/api/witnesses` on carla answers one
+- Step 2: `GET http://127.0.0.1:9187/api/witnesses` on carla answers one
   witness, `identity_id == witness_identity`, with `endpoints` naming
   `old_endpoint` alone. Its own copy answers `endpoints == [old_endpoint]` at
   `head_seq: 2`, and the fetch of alice's record reports `source ==
   old_endpoint`: naming the witness identity is enough while that endpoint is
   up.
 - Step 3: `new_endpoint != old_endpoint`, and `GET
-  http://127.0.0.1:9086/api/identities/<alice_id>` answers `head_seq: 1`.
+  http://127.0.0.1:9186/api/identities/<alice_id>` answers `head_seq: 1`.
 - Step 4 answers 200 with `head_seq: 3` and an event whose `payload_kind` is
   `endpoint_advertisement` and whose payload is `{"endpoints":
   ["<old_endpoint>","<new_endpoint>"]}`. The witness's own copy then answers
@@ -192,10 +192,10 @@ Where `tests/e2e/specs/009-endpoint-rotation.spec.ts` departs from or exceeds
 the story text above.
 
 - Steps 4 and 6 run through `POST /api/identities/<id>/endpoints` rather than
-  `mabel identity endpoints replace`, and step 3's copies through `POST
-  /api/identities/<id>/fetch` rather than `mabel sync fetch`. Both do the same
+  `hearsay identity endpoints replace`, and step 3's copies through `POST
+  /api/identities/<id>/fetch` rather than `hearsay sync fetch`. Both do the same
   thing to the same home. A node keeps its folded state in memory and updates it
-  when its own process writes, so a CLI append beside a running `mabel serve`
+  when its own process writes, so a CLI append beside a running `hearsay serve`
   is not served over the sync protocol until that node restarts, and this story
   needs each endpoint to serve what was just written to it.
 - Carla's own fetches stay on the CLI, because a `--peer` ticket is how a

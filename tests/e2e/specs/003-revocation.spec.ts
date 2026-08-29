@@ -6,7 +6,7 @@ import {
   BOB_URL,
   dcSh,
   json,
-  mabel,
+  hearsay,
   stdoutLines,
   verifier,
 } from "../lib/docker";
@@ -111,7 +111,7 @@ test("step 2: bob's card is in the trust list, and the entry is unrevoked", asyn
 
 test("step 3: a second unrevoked attestation for one subject is refused", async () => {
   const document = json(
-    expectExit(mabel("alice", ["trust", "add", "--issuer", "alice", "--subject", bobId, "--json"]), 20),
+    expectExit(hearsay("alice", ["trust", "add", "--issuer", "alice", "--subject", bobId, "--json"]), 20),
   );
   expect(document.ok).toBe(false);
   expect(document.code).toBe(20);
@@ -238,7 +238,7 @@ test("steps 5 to 7: a fresh verifier reads the revocation", async () => {
   const fromHome = expectExit(
     dcSh(
       "alice",
-      `mabel verify trust --issuer ${aliceId} --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay verify trust --issuer ${aliceId} --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)"`,
     ),
     0,
   );

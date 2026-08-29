@@ -90,7 +90,7 @@ import {
   witnessEvents,
   witnessLedgers,
 } from "./fixtures";
-import { mabelId } from "@/lib/link";
+import { hearsayId } from "@/lib/link";
 
 import { MOCK_STATE_KEY } from "./persistence";
 
@@ -429,7 +429,7 @@ function storedBob(held: HeldLedger[]): { identity: Identity; events: LedgerEven
         seq: served.entry.head_seq,
       },
       // He claims a handle and this home has checked it: the lookup found no
-      // mabel= record, which is unverified. A handle nobody looked up reads
+      // hearsay= record, which is unverified. A handle nobody looked up reads
       // unchecked instead (issue 042).
       verification: {
         hostname: knownBob.hostname,
@@ -1348,7 +1348,7 @@ export function witnessHoldings(
     failWith(502, {
       ok: false,
       code: 30,
-      message: `Network error: no endpoint answering for ${mabelId(identityId)} served its ledger list`,
+      message: `Network error: no endpoint answering for ${hearsayId(identityId)} served its ledger list`,
       details: {
         reason: "witness_unreachable",
         identity_id: identityId,
@@ -1384,7 +1384,7 @@ export const MISMATCHED_HOSTNAME = "mismatched.example";
 /**
  * GET /api/resolve?input=. No DNS is queried: the mock answers resolved for a
  * hostname a stored profile claims, and carries one hostname per other verdict
- * so each one renders in the harness and in a test. A Mabel ID and a link are
+ * so each one renders in the harness and in a test. A Hearsay ID and a link are
  * answered from the string, which is what the node does.
  */
 export function resolveInput(input: string): ResolveResponse {
@@ -1398,19 +1398,19 @@ export function resolveInput(input: string): ResolveResponse {
       status: null,
     };
   }
-  if (/:\/\//.test(input) || /^mabel:/i.test(input)) {
-    const link = /^mabel:\/\/([a-z2-7]{52})\/?(?:\?endpoints=([a-z2-7]{52}(?:,[a-z2-7]{52}){0,3}))?$/i.exec(
+  if (/:\/\//.test(input) || /^hearsay:/i.test(input)) {
+    const link = /^hearsay:\/\/([a-z2-7]{52})\/?(?:\?endpoints=([a-z2-7]{52}(?:,[a-z2-7]{52}){0,3}))?$/i.exec(
       input,
     );
     if (!link) {
       failWith(400, {
         ok: false,
         code: 2,
-        message: `${input} is not a mabel link: it does not begin with mabel://`,
+        message: `${input} is not a hearsay link: it does not begin with hearsay://`,
         details: {
-          reason: "invalid_mabel_link",
+          reason: "invalid_hearsay_link",
           input,
-          detail: "it does not begin with mabel://",
+          detail: "it does not begin with hearsay://",
         },
       });
     }
@@ -1820,7 +1820,7 @@ export function replaceProfile(
 
 /**
  * POST /api/identities/:identity_id/verification. The real node queries
- * _mabel.<hostname> and waits; the mock records a fresh decisive result so the
+ * _hearsay.<hostname> and waits; the mock records a fresh decisive result so the
  * verified and stale-verified states are both reachable in the harness.
  */
 export function forceVerification(identityId: string): VerificationResponse {
@@ -1841,7 +1841,7 @@ export function forceVerification(identityId: string): VerificationResponse {
     checked_at_ms: checkedAt,
     last_verified_at_ms: checkedAt,
     stale: false,
-    detail: `_mabel.${hostname}. answers mabel=${identityId}`,
+    detail: `_hearsay.${hostname}. answers hearsay=${identityId}`,
     unreachable: null,
   };
   return { ok: true, identity_id: identityId, verification: { ...identity.verification } };

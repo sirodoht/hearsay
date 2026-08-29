@@ -6,7 +6,7 @@ canonical encoding, the event ids and the signatures (proposal 001 sections
 3.1 and 11, proposal 002 section 7): a non-Rust client that emits different
 bytes for the same inputs is wrong.
 
-The files are literals. `cargo test -p mabel-core` reads them and compares;
+The files are literals. `cargo test -p hearsay-core` reads them and compares;
 no test writes them.
 
 ## Fields
@@ -16,9 +16,9 @@ no test writes them.
 | `inputs` | what the signing path was called with, including the test secret keys |
 | `body_hex` | the encoded `EventBody`, the bytes that are hashed and signed |
 | `signed_event_hex` | the encoded `SignedEvent` carrying `body_hex` verbatim |
-| `event_id` | `BLAKE3("mabel/event/v0\n" \|\| body)` in lowercase base32 |
+| `event_id` | `BLAKE3("hearsay/event/v0\n" \|\| body)` in lowercase base32 |
 | `event_id_hex` | the same digest in hex |
-| `signature_hex` | ed25519 over `"mabel/sig/v0\n" \|\| body` under the author key |
+| `signature_hex` | ed25519 over `"hearsay/sig/v0\n" \|\| body` under the author key |
 | `body` | a decoding of `body_hex` for human review, byte fields in hex |
 
 `body_hex` and `signed_event_hex` are authoritative; every other field is
@@ -40,7 +40,7 @@ implementation must produce. A client that accepts any of them is wrong.
 | `events_hex` | the whole chain to fold, on the `fold` entry |
 | `at_seq` | the position the fold must reject, on the `fold` entry |
 | `code` | the stable snake-case name of the rejection class |
-| `reason` | the message `mabel-core` returns, for human review |
+| `reason` | the message `hearsay-core` returns, for human review |
 
 A `fold` vector carries a chain because its rule needs the state folded from
 the events before the rejected one: an acceptance is only wrong given the
@@ -48,15 +48,15 @@ invitation it names, and a removal is only wrong given the principals it would
 leave behind.
 
 `code` is the contract; `reason` is English and may be reworded. The
-generator is an ignored test in `crates/mabel-core/tests/rejections.rs`:
+generator is an ignored test in `crates/hearsay-core/tests/rejections.rs`:
 
 ```sh
-cargo test -p mabel-core --features gen-vectors -- --ignored gen_rejections
+cargo test -p hearsay-core --features gen-vectors -- --ignored gen_rejections
 ```
 
 ## Link vectors
 
-`links.json` holds the `mabel://` grammar of proposal 006 section 7, which is
+`links.json` holds the `hearsay://` grammar of proposal 006 section 7, which is
 a pure function over a string and carries no event. `accepted` pins what one
 input parses to and what that parse renders back as; `refused` pins one case
 per refusal rule, every one refused whole.
@@ -68,16 +68,16 @@ per refusal rule, every one refused whole.
 | `accepted[].endpoints` | the endpoint hints, in the order the link names them |
 | `accepted[].rendered` | the canonical form, always lowercase |
 | `refused[].input` | the string handed to the parser, as given |
-| `refused[].code` | `invalid_mabel_link`, the one refusal spelling |
+| `refused[].code` | `invalid_hearsay_link`, the one refusal spelling |
 | `refused[].reason` | the clause naming the rule, for human review |
 
 `rendered` is authoritative for the render direction: an uppercased input and
 an input with a trailing slash render as the same one string, and that string
 parses back to the same link. The generator is an ignored test in
-`crates/mabel-core/tests/links.rs`:
+`crates/hearsay-core/tests/links.rs`:
 
 ```sh
-cargo test -p mabel-core --features gen-vectors -- --ignored gen_links
+cargo test -p hearsay-core --features gen-vectors -- --ignored gen_links
 ```
 
 ## The scenario
@@ -106,10 +106,10 @@ repeated), who signs the transplanted acceptances.
 
 ## Regenerating
 
-The generator is an ignored test in `crates/mabel-core/tests/golden.rs`:
+The generator is an ignored test in `crates/hearsay-core/tests/golden.rs`:
 
 ```sh
-cargo test -p mabel-core --features gen-vectors -- --ignored gen_vectors
+cargo test -p hearsay-core --features gen-vectors -- --ignored gen_vectors
 ```
 
 Run it only when a byte change is intended, and review the resulting diff:

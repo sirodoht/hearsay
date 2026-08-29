@@ -5,14 +5,14 @@
 
 ## Goal
 
-The `mabel` binary exists with the global flags, output rendering, `--json`
+The `hearsay` binary exists with the global flags, output rendering, `--json`
 envelope and exit codes of proposal 001 section 9, and runs the identity,
 trust, witness-config, verify and `node id` commands. Every `--json` document
 matches its fixture in `contracts/cli/`.
 
 ## Scope
 
-- `crates/mabel-cli` with clap: global flags `--home`, `--json`, `--verbose`,
+- `crates/hearsay-cli` with clap: global flags `--home`, `--json`, `--verbose`,
   `--allow-insecure-permissions` (section 9).
 - Output framework: `--json` on every command, errors rendered as
   `{ok, code, message, details}` with a stable snake_case `details.reason`, text

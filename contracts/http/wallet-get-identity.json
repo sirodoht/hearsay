@@ -62,7 +62,7 @@
         "checked_at_ms": 1700000790000,
         "last_verified_at_ms": 1700000790000,
         "stale": false,
-        "detail": "_mabel.alice.example. answers mabel=sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
+        "detail": "_hearsay.alice.example. answers hearsay=sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
         "unreachable": null
       },
       "contact": null,
@@ -88,7 +88,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "this home holds no ledger mabel://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq",
+        "message": "this home holds no ledger hearsay://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq",
         "details": {
           "reason": "unknown_ledger",
           "ledger_id": "jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq"

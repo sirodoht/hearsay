@@ -13,7 +13,7 @@ const CODE_MEANING: Record<number, string> = {
   30: "The other side could not be reached.",
   50: "Something changed this record first. Reload the page and try again.",
   60: "A key file on this computer can be read by other users. Fix its permissions.",
-  70: "This version of mabel cannot do that.",
+  70: "This version of hearsay cannot do that.",
 };
 
 /**

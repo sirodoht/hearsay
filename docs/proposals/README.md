@@ -6,7 +6,7 @@ moves from proposed to accepted or rejected after review; accepted proposals
 that establish product-level rules get a decision record citing them. Files
 never move.
 
-- [001-architecture.md](001-architecture.md): overall mabel architecture
+- [001-architecture.md](001-architecture.md): overall hearsay architecture
   (ledger, keys, Iroh sync, crates, storage, CLI, UIs, testing). Accepted.
 - [002-unified-ledger.md](002-unified-ledger.md): replaces the person and
   organization ledger types with one ledger whose folded state is a principal
@@ -26,11 +26,11 @@ never move.
   every identity through one inline component and one expandable card on a
   mobile-first single column. Accepted.
 - [006-witness-identities-and-reachability.md](006-witness-identities-and-reachability.md):
-  a witness is a Mabel identity rather than a raw Iroh endpoint id, an
+  a witness is a Hearsay identity rather than a raw Iroh endpoint id, an
   `EndpointAdvertisement` event (payload tag 18) publishes the endpoints that
   answer for an identity, `WitnessSet` (tag 19) replaces the write path of
   `WitnessConfig` (tag 11) and makes a witness removable, admission is gated by
   `node.json.witness_for`, resolution grows to eight sources under one dial
-  budget, DNS gains a `mabel-endpoints=` record, a `mabel://<id>?endpoints=`
+  budget, DNS gains a `hearsay-endpoints=` record, a `hearsay://<id>?endpoints=`
   link is the shareable form, and the wallet and witness HTTP APIs and stores
   merge into one node API and one store. Proposed.

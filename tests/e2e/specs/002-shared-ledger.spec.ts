@@ -7,7 +7,7 @@ import {
   dcExec,
   dcSh,
   json,
-  mabel,
+  hearsay,
   stdoutLines,
   verifier,
 } from "../lib/docker";
@@ -81,7 +81,7 @@ test("step 9: the Principals card holds one row per principal", async () => {
 
 test("step 10: a controller role on a raw root warns before it signs", async () => {
   expectExit(
-    mabel("alice", [
+    hearsay("alice", [
       "membership",
       "invite",
       "--ledger",
@@ -97,7 +97,7 @@ test("step 10: a controller role on a raw root warns before it signs", async () 
     ]),
     0,
   );
-  carry("mabel-alice", "/tmp/raw.bundle", "mabel-bob", "/tmp/raw.bundle");
+  carry("hearsay-alice", "/tmp/raw.bundle", "hearsay-bob", "/tmp/raw.bundle");
 
   // The ledger you would be signing as is an identity, so the sentence names it
   // the way a person reads one, prefix and all, in the text line and in the
@@ -106,7 +106,7 @@ test("step 10: a controller role on a raw root warns before it signs", async () 
 
   // --yes is required with --json: without it nothing is signed.
   const refused = expectExit(
-    mabel("bob", [
+    hearsay("bob", [
       "membership",
       "accept",
       "/tmp/raw.bundle",
@@ -125,7 +125,7 @@ test("step 10: a controller role on a raw root warns before it signs", async () 
 
   const accepted = json(
     expectExit(
-      mabel("bob", [
+      hearsay("bob", [
         "membership",
         "accept",
         "/tmp/raw.bundle",
@@ -147,7 +147,7 @@ test("step 10: a controller role on a raw root warns before it signs", async () 
 
   // The text form prints the warning prefixed `warning: `.
   const text = expectExit(
-    mabel("bob", [
+    hearsay("bob", [
       "membership",
       "accept",
       "/tmp/raw.bundle",
@@ -162,13 +162,13 @@ test("step 10: a controller role on a raw root warns before it signs", async () 
   expect(stdoutLines(text)).toContain(`warning: ${warning}`);
 
   const invitations = json(
-    expectExit(mabel("alice", ["membership", "list", "--ledger", "alice", "--json"]), 0),
+    expectExit(hearsay("alice", ["membership", "list", "--ledger", "alice", "--json"]), 0),
   ).invitations;
   const invitationEvent = invitations[invitations.length - 1].invitation_event;
 
   const removal = json(
     expectExit(
-      mabel("alice", [
+      hearsay("alice", [
         "membership",
         "remove",
         "--ledger",
@@ -197,7 +197,7 @@ test("replaying step 7 exits 50: the acceptance was already admitted", async () 
   const replay = expectExit(
     dcSh(
       "alice",
-      'mabel membership admit --ledger mabel-demo-co --by alice /tmp/acceptance.file --peer "$(cat /shared/witness.ticket)" --json',
+      'hearsay membership admit --ledger hearsay-demo-co --by alice /tmp/acceptance.file --peer "$(cat /shared/witness.ticket)" --json',
     ),
     50,
   );
@@ -227,7 +227,7 @@ test("step 12: a witness the chain does not name refuses the push", async () => 
   const pushed = expectExit(
     dcSh(
       "alice",
-      `mabel sync push --identity mabel-demo-co --to ${witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
+      `hearsay sync push --identity hearsay-demo-co --to ${witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
     ),
     30,
   );
@@ -253,7 +253,7 @@ test("step 14: a verifier is told which principal signed", async () => {
   const text = expectExit(
     dcSh(
       "alice",
-      `mabel verify trust --issuer mabel-demo-co --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay verify trust --issuer hearsay-demo-co --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)"`,
     ),
     0,
   );
@@ -271,7 +271,7 @@ test("step 14: a verifier is told which principal signed", async () => {
     expectExit(
       dcSh(
         "alice",
-        `mabel verify trust --issuer mabel-demo-co --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
+        `hearsay verify trust --issuer hearsay-demo-co --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
       ),
       0,
     ),
@@ -299,7 +299,7 @@ test("bob acts from his own home (ticket 031)", async () => {
     expectExit(
       dcSh(
         "bob",
-        `mabel sync fetch ${orgId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
+        `hearsay sync fetch ${orgId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
       ),
       0,
     ),
@@ -309,12 +309,12 @@ test("bob acts from his own home (ticket 031)", async () => {
   expectExit(
     dcSh(
       "bob",
-      `mabel trust add --issuer ${orgId} --subject ${aliceId} --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay trust add --issuer ${orgId} --subject ${aliceId} --peer "$(cat /shared/witness.ticket)"`,
     ),
     0,
   );
   const pushed = expectExit(
-    dcSh("bob", `mabel sync push --identity ${orgId} --peer "$(cat /shared/witness.ticket)"`),
+    dcSh("bob", `hearsay sync push --identity ${orgId} --peer "$(cat /shared/witness.ticket)"`),
     0,
   );
   expect(pushed.stdout).toContain("accepted");

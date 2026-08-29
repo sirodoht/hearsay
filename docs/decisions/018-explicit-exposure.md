@@ -5,7 +5,7 @@
 - Source: product owner
 
 A node answers loopback and nothing else unless an operator names another
-host. `mabel wallet serve --allow-host <host[:port]>` and `mabel witness run
+host. `hearsay wallet serve --allow-host <host[:port]>` and `hearsay witness run
 --allow-host <host[:port]>` add that value to the `Host` header set the
 loopback middleware accepts, and add the matching `http` and `https` origins
 to the `Origin` set. Both flags are repeatable.

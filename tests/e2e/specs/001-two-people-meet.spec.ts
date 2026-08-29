@@ -5,7 +5,7 @@ import {
   apiGet,
   BOB_URL,
   json,
-  mabel,
+  hearsay,
   stdoutLines,
   verifier,
   WITNESS_URL,
@@ -298,7 +298,7 @@ test("the wallet home draws one card per identity, and the card is the page", as
     "href",
     `/identities/${aliceId}`,
   );
-  // A card has the width for a whole Mabel ID and a Mabel ID is the only thing
+  // A card has the width for a whole Hearsay ID and a Hearsay ID is the only thing
   // that tells two identities apart, so no card truncates one (round 6).
   expect(await identifier(alicePage, `identity-card-name-${aliceId}`)).toBe(aliceId);
   await expect(idSpan(alicePage, `identity-card-name-${aliceId}`)).toHaveAttribute(
@@ -348,12 +348,12 @@ test("the identifier a spec reads is the whole value", async () => {
   expect(await identifier(alicePage, "identity-detail-resolved")).toBe(aliceId);
   // The button beside an id names what it copies, because "copy" alone tells a
   // screen reader nothing about which of the ids on a screen it would take. The
-  // confirmation it swaps that label for, `Copy Mabel ID: copied`, is pinned by
+  // confirmation it swaps that label for, `Copy Hearsay ID: copied`, is pinned by
   // `ui/src/test/identifier.test.tsx`, which can hold the two-second clock still.
   await expect(
     alicePage
       .getByTestId("identity-detail-resolved")
-      .getByRole("button", { name: "Copy Mabel ID" }),
+      .getByRole("button", { name: "Copy Hearsay ID" }),
   ).toHaveAttribute("data-copied", "false");
 });
 
@@ -421,9 +421,9 @@ test("step 16: a new identity that publishes a name and an email from birth", as
 
 test("step 17: the node page names this node and what it holds", async () => {
   // The third nav entry, added by round 4 of proposal 005. The endpoint id it
-  // draws is the one `mabel node id` prints, which is what another node dials.
+  // draws is the one `hearsay node id` prints, which is what another node dials.
   // Alice's home keeps nobody else's records, so the row says so in one word.
-  const endpointId = expectExit(mabel("alice", ["node", "id"]), 0).stdout.trim();
+  const endpointId = expectExit(hearsay("alice", ["node", "id"]), 0).stdout.trim();
   expect(endpointId).toMatch(BASE32_ID);
   await alicePage.goto(`${ALICE_URL}/wallet`);
   await readNodePage(alicePage, ALICE_URL, { endpointId });

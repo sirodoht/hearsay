@@ -15,13 +15,13 @@ const EVENT = "th2a3dvusqj6x5dwkpsg7sltxdu74ajyyvn4n3ypsll4yl2iq5la";
 describe("the contents of one entry", () => {
   it("names the identity a trust attestation is about", () => {
     expect(shownPayload("trust_attestation", { subject: BOB })).toBe(
-      `{"subject":"mabel://${BOB}"}`,
+      `{"subject":"hearsay://${BOB}"}`,
     );
   });
 
   it("names every identity a witness set chose", () => {
     expect(shownPayload("witness_set", { witnesses: [ALICE, BOB] })).toBe(
-      `{"witnesses":["mabel://${ALICE}","mabel://${BOB}"]}`,
+      `{"witnesses":["hearsay://${ALICE}","hearsay://${BOB}"]}`,
     );
   });
 
@@ -37,7 +37,7 @@ describe("the contents of one entry", () => {
   // would get both of these wrong.
   it("tells the two meanings of target apart", () => {
     expect(shownPayload("membership_removal", { target: BOB })).toBe(
-      `{"target":"mabel://${BOB}"}`,
+      `{"target":"hearsay://${BOB}"}`,
     );
     expect(shownPayload("trust_revocation", { target: EVENT })).toBe(`{"target":"${EVENT}"}`);
   });
@@ -53,7 +53,7 @@ describe("the contents of one entry", () => {
       declared_kind: "organization",
       root: { identity_root: { founder: ALICE, founder_key: ENDPOINT } },
     };
-    expect(shownPayload("inception", payload)).toContain(`"founder":"mabel://${ALICE}"`);
+    expect(shownPayload("inception", payload)).toContain(`"founder":"hearsay://${ALICE}"`);
     expect(shownPayload("inception", payload)).toContain(`"founder_key":"${ENDPOINT}"`);
   });
 

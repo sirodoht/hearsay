@@ -9,7 +9,7 @@ where that spec departs from the story text. Template:
 
 A witness is an identity, not an endpoint (proposal 006 section 1).
 Every story reads two ids where it used to read one: `witness_identity`, the
-Mabel id a `WitnessSet` records and `witness add --witness` takes, and
+Hearsay id a `WitnessSet` records and `witness add --witness` takes, and
 `witness_id`, the Iroh endpoint id of the container answering for it, which is
 what a push dials and what `--from` pins. The compose entrypoint publishes both
 beside the ticket, as `/shared/witness.identity` and `/shared/witness.id`. It
@@ -49,9 +49,9 @@ carries a testid where a story reads it, `trust-panel-description`,
 
 The wallet home is three flat sections under three headings, divided by a rule
 and never nested in cards (round 6 of proposal 005): "Open an identity"
-(`wallet-search`, whose box is labelled `Mabel ID, handle or link` and whose
-placeholder reads `alice.example, or paste a Mabel ID or a link`; it takes a
-Mabel ID, a handle or a `mabel://` link, and the browser parses none of them:
+(`wallet-search`, whose box is labelled `Hearsay ID, handle or link` and whose
+placeholder reads `alice.example, or paste a Hearsay ID or a link`; it takes a
+Hearsay ID, a handle or a `hearsay://` link, and the browser parses none of them:
 the box hands the string to the node, which owns the grammar), "Your
 identities" (`identity-list`, holding `identity-cards` and the folded
 `identity-create`), and "Known identities" (`known-identities`, holding
@@ -100,8 +100,8 @@ the screen, and a card with nothing more to show draws no button at all.
 
 Every story starts from the compose topology of
 [../../docker/compose.yaml](../../docker/compose.yaml): one witness on
-`http://127.0.0.1:9080` and two wallets on `http://127.0.0.1:9081` and
-`http://127.0.0.1:9082`. Four stories add to it: 004 and 005 bring the second
+`http://127.0.0.1:9180` and two wallets on `http://127.0.0.1:9181` and
+`http://127.0.0.1:9182`. Four stories add to it: 004 and 005 bring the second
 witness up with the
 [compose.two-witnesses.yaml](../../docker/compose.two-witnesses.yaml) overlay
 and hand-start a second machine for alice, 007 brings the topology up again
@@ -119,7 +119,7 @@ testid of its own, each tab is a `role="tab"` carrying `aria-selected` `true` or
 the chosen list can be read. There are two such rows, `known-identities-filter`
 on the wallet home and `witness-holdings-filter` on a witness's page.
 
-A Mabel identity id put in front of a person reads `mabel://<id>` (decision
+A Hearsay identity id put in front of a person reads `hearsay://<id>` (decision
 019): the identity page heading, every card, every inline identity, the entry
 contents a reader opens, and every CLI line outside `--json`. An endpoint id
 names a machine rather than an identity and stays bare under its own label, and
@@ -135,8 +135,8 @@ the testid, so a spec reads
 its `data-value` attribute. `textContent` on the testid element is also the
 whole value, because the hidden middle characters stay in the DOM in an
 `sr-only` span; what a reader sees truncated is drawn by CSS. The visible text
-of a Mabel ID carries the prefix and the `data-value` does not, so a spec that
-compares `textContent` to an id compares it to `mabel://<id>`.
+of a Hearsay ID carries the prefix and the `data-value` does not, so a spec that
+compares `textContent` to an id compares it to `hearsay://<id>`.
 
 Every identity on every screen is drawn by one of two components (proposal
 005), which is what makes the testids above predictable. The inline identity is
@@ -150,9 +150,9 @@ in parentheses, and no element at all when there is no second name to draw.
 this device has never named is titled with the first eight characters of its id
 and an ellipsis, and that element carries `data-placeholder-name="true"` where
 a real name carries `data-placeholder-name="false"`. The stand-in title is not
-an id being shown, so it takes no `mabel://` prefix; the whole prefixed id is
+an id being shown, so it takes no `hearsay://` prefix; the whole prefixed id is
 under it as on every other card. A
-card has the width for a whole Mabel ID and a Mabel ID is the only thing that
+card has the width for a whole Hearsay ID and a Hearsay ID is the only thing that
 tells two identities apart, so no card truncates one: the `Identifier` span
 inside a card reads `data-truncated="false"`.
 
@@ -183,7 +183,7 @@ never the id.
 Clicking anywhere on the card navigates, and the keyboard reaches the same page,
 so no story needs a forced click or a click on a `div`. Every control on a card
 sits above that anchor and keeps its own click, including the button beside an
-id, which names what it copies: `Copy Mabel ID` or `Copy Iroh ID`, swapped for
+id, which names what it copies: `Copy Hearsay ID` or `Copy Iroh ID`, swapped for
 `<label>: copied` for two seconds after a copy.
 
 An identity page draws its sections in this order: `identity-detail`, who this
@@ -279,7 +279,7 @@ labelled `handle`, `action-handle` is where one is set (`handle-current`,
 `Publish the handle`, `handle-result`, and the TXT lines to publish:
 `handle-txt-record` always, and `handle-txt-endpoints-record` beside it only
 when the identity advertises an endpoint. The ids inside a record value stay
-bare, because `mabel=` and `mabel-endpoints=` are defined over bare ids), and
+bare, because `hearsay=` and `hearsay-endpoints=` are defined over bare ids), and
 the check lives in the same action as `verification-panel` with
 `verification-status`, `verification-mark`, `verification-check`,
 `verification-checked-at-ms` and `verification-detail`. `action-profile` changes
@@ -314,7 +314,7 @@ document field is still `hostname`, so `identity-detail-hostname` and
   [../../docker/compose.dns.yaml](../../docker/compose.dns.yaml), the test
   resolver overlay; its spec brings the topology up with that overlay itself.
 - [008-link-with-no-witness.md](008-link-with-no-witness.md): an endpoint
-  published on an identity's own record, a `mabel://` link handed over with a
+  published on an identity's own record, a `hearsay://` link handed over with a
   ticket beside it, and a home that knows nobody reading that record with every
   witness container stopped.
 - [009-endpoint-rotation.md](009-endpoint-rotation.md): a witness identity

@@ -6,8 +6,8 @@
 - Decisions amended: **001** (the deliverables name a witness node with its own
   debug UI; section 8 leaves one node program and one UI), **005** (a witness is
   an identity, not an endpoint), **015** (a second recognised TXT key beside
-  `mabel=`), **018** (`mabel wallet serve` and `mabel witness run` become
-  `mabel serve`, carrying the same `--allow-host` rule unchanged)
+  `hearsay=`), **018** (`hearsay wallet serve` and `hearsay witness run` become
+  `hearsay serve`, carrying the same `--allow-host` rule unchanged)
 - Also: extends proposal 002 with payload tags 18 and 19 and retires the write
   path of tag 11; supersedes the source order of proposal 003 section 3 and the
   witness screens and routes of proposal 004; amends the payload-table freeze in
@@ -22,7 +22,7 @@
 ## Context
 
 A witness is named by a raw Iroh endpoint id. `WitnessConfig.witnesses` holds
-32-byte `EndpointId`s, `node.json.witnesses` holds them too, `mabel witness add
+32-byte `EndpointId`s, `node.json.witnesses` holds them too, `hearsay witness add
 --endpoint` takes one, and the UI draws a witness card whose only fact is that
 number. Three costs follow. A witness cannot move: its endpoint id is the public
 half of its `node.key`, so replacing a machine leaves every ledger event that
@@ -34,8 +34,8 @@ is the thing it dials most. And an identity that is not a witness has no
 published way to be reached at all: the only reachability facts in the system
 are `peers.json`, a `--peer` ticket and someone else's `WitnessConfig`.
 
-The owner's ruling: a witness is a Mabel identity; a ledger event publishes the
-endpoints that answer for an identity; DNS and a shareable `mabel://` link carry
+The owner's ruling: a witness is a Hearsay identity; a ledger event publishes the
+endpoints that answer for an identity; DNS and a shareable `hearsay://` link carry
 those endpoints too; and the witness API and the wallet API become one node API,
 because witnessing is a capability of a node and not a different program.
 
@@ -115,14 +115,14 @@ reachability becomes a published, replaceable, self-authenticating fact rather
 than a hint someone hands you. It is legal on every ledger, not only on a
 witness's, which is what makes a person directly fetchable with no witness at
 all: a wallet already serves reads over the sync protocol
-(`crates/mabel-node/src/wallet/store.rs`), so an advertisement is the only
+(`crates/hearsay-node/src/wallet/store.rs`), so an advertisement is the only
 missing piece.
 
 Decision: **one name on every wire surface, `endpoints`.** The protobuf field,
-the JSON key, the DNS key `mabel-endpoints=`, the link parameter `?endpoints=`
+the JSON key, the DNS key `hearsay-endpoints=`, the link parameter `?endpoints=`
 and the CLI flag `--endpoints` all use that word. "Nodes", "machines" and
 "Iroh ID" are not second spellings of it: `node` already names the home in
-`node.json` and `mabel node id`, and decision 012 forbids one thing with two
+`node.json` and `hearsay node id`, and decision 012 forbids one thing with two
 names. The human label stays **machines**, which is what the UI calls them in
 the sentence the reader sees; `endpoints` never appears in UI copy (decision
 017).
@@ -215,7 +215,7 @@ stops growing it, and the chain moves on without it.
 
 This replaces "the ledger is already stored" as an admission clause. Today
 `WitnessStorage::push` never re-checks admission for a held ledger
-(`crates/mabel-node/src/witness/storage.rs`, the `held` branch), so a witness
+(`crates/hearsay-node/src/witness/storage.rs`, the `held` branch), so a witness
 once named keeps accepting pushes for that ledger forever, which is the same as
 having no removal at all.
 
@@ -342,21 +342,21 @@ ledger `L`:
 
 1. `Local`: a copy under `ledgers/`.
 2. `CallerHint { endpoint }`: an endpoint supplied with this request, from a
-   `mabel://` link, a `--peer` ticket or `--from`. A human just named it.
+   `hearsay://` link, a `--peer` ticket or `--from`. A human just named it.
 3. `PeerHint { endpoint }`: `peers.json` for `L`, plus what this crawl learned.
 4. `NodeWitness { witness, endpoint }`: the endpoints of each identity in
    `node.json.witnesses`, resolved by 5.1. Needs no copy of anything, which is
    why it is the workhorse for a ledger this home has never seen, and why it
    stays ahead of everything the chain names, as it is today
    (`FetchSource::NodeWitness` is source 3 and `LedgerWitness` source 4 in
-   `crates/mabel-node/src/graph/model.rs`).
+   `crates/hearsay-node/src/graph/model.rs`).
 5. `LedgerEndpoint { endpoint }`: the endpoints `L`'s own tag 18 advertisement
    names. Reachable only once another source produced a copy of `L`.
 6. `WitnessIdentity { witness, endpoint }`: the endpoints of each identity in
    `L`'s `witness_identities`, each resolved by 5.1. Also needs a copy of `L`.
 7. `LegacyWitnessHint { endpoint }`: the endpoints in `L`'s retired tag 11
    `WitnessConfig`. Also needs a copy of `L`.
-8. `DnsEndpoint { hostname, endpoint }`: the `mabel-endpoints=` records of a
+8. `DnsEndpoint { hostname, endpoint }`: the `hearsay-endpoints=` records of a
    hostname named by one of the three inputs section 6 lists.
 
 Sources 5, 6 and 7 are the **chain-named class**, and they are three sources and
@@ -431,7 +431,7 @@ sits inside them.
 Decision: **`peers.json` is a cache with a cap, an age-out and an eviction
 rule.** Today it is an uncapped `BTreeMap<LedgerId, Vec<EndpointId>>` that two
 paths append to and nothing ever removes from
-(`crates/mabel-node/src/peers.rs`, `graph::fetcher::record_hint`,
+(`crates/hearsay-node/src/peers.rs`, `graph::fetcher::record_hint`,
 `wallet::sync::record_hints`). Each entry becomes an object:
 
 ```json
@@ -465,9 +465,9 @@ endpoints live in W's ledger. Raw endpoints therefore stay first-class and none
 of these paths is removed:
 
 - an `EndpointTicket` on the command line as `--peer`, which is what the compose
-  topology seeds and what `mabel node ticket` prints;
-- a `mabel://` link's `endpoints` hints (section 7);
-- a `mabel-endpoints=` DNS record (section 6);
+  topology seeds and what `hearsay node ticket` prints;
+- a `hearsay://` link's `endpoints` hints (section 7);
+- a `hearsay-endpoints=` DNS record (section 6);
 - an `endpoints` entry recorded beside the witness id in `node.json`.
 
 Decision: **every configured witness carries at least one of those four, and
@@ -478,10 +478,10 @@ objects:
 "witnesses": [{"identity": "<W>", "endpoints": ["<E>", "<E>"]}]
 ```
 
-`mabel witness set-default --witness <mabel-id> [--endpoints <endpoint,...>]`
+`hearsay witness set-default --witness <hearsay-id> [--endpoints <endpoint,...>]`
 writes both. It refuses with `unresolvable_witness` when it can neither dial an
 endpoint given on the command line nor find one in a local copy of W, a claimed
-hostname's `mabel-endpoints=` record or a ticket already on disk, because a
+hostname's `hearsay-endpoints=` record or a ticket already on disk, because a
 configured witness with no reachable endpoint is a config entry that does
 nothing.
 
@@ -498,11 +498,11 @@ and says what to run instead.
 The advertisement replaces the whole list, so a rotation is two events and one
 out-of-band update, in this order:
 
-1. bring up the new machine and read its endpoint id with `mabel node id`.
+1. bring up the new machine and read its endpoint id with `hearsay node id`.
 2. a controller of W appends an `EndpointAdvertisement` naming **both** the old
    and the new endpoint. Whole replacement means the old one must be repeated or
    it is dropped in this step.
-3. update every bootstrap record that names W: the `mabel-endpoints=` record in
+3. update every bootstrap record that names W: the `hearsay-endpoints=` record in
    the zone, any published link, the `endpoints` entry in the `node.json` of
    every home that configured W, and any ticket handed out. This step is out of
    band by construction: the records are not on any ledger.
@@ -513,7 +513,7 @@ out-of-band update, in this order:
 The failure state, stated plainly: a client whose only copy of W is the
 advertisement from before step 2, and whose only bootstrap record still names
 the old endpoint, reaches nothing once the old machine stops. It cannot learn
-the new endpoint from inside Mabel, because the only copy of W's new
+the new endpoint from inside Hearsay, because the only copy of W's new
 advertisement sits on a machine it cannot dial. Recovery is a new ticket, an
 updated DNS record or a fresh link, handed over the way the first one was. This
 is the permanent shape of the bootstrap problem and the reason step 3 is not
@@ -522,24 +522,24 @@ optional.
 ### 6. DNS endpoint hints
 
 Decision: **one name, one query, a second key.** The record set at
-`_mabel.<hostname>` gains a second recognised prefix beside `mabel=`:
+`_hearsay.<hostname>` gains a second recognised prefix beside `hearsay=`:
 
 ```
-_mabel.alice.example.  TXT  "mabel=<identity id>"
-_mabel.alice.example.  TXT  "mabel-endpoints=<endpoint id>,<endpoint id>"
+_hearsay.alice.example.  TXT  "hearsay=<identity id>"
+_hearsay.alice.example.  TXT  "hearsay-endpoints=<endpoint id>,<endpoint id>"
 ```
 
-A second name, `_mabel-endpoints.<hostname>`, loses on two counts. It costs a
+A second name, `_hearsay-endpoints.<hostname>`, loses on two counts. It costs a
 second query and a second leak for a fact the first query could have carried.
-And `_mabel-endpoints.` is 17 bytes against `_mabel.`'s 7, so the hostname cap
+And `_hearsay-endpoints.` is 17 bytes against `_hearsay.`'s 7, so the hostname cap
 for that record would be 236 where `MAX_HOSTNAME_BYTES` is 246, which means the
 `hostname` field in `ProfileUpdate` would need two length rules for one
 hostname, and the ledger scanner would have to enforce the tighter one.
 
 Parsing, as strict as the existing rule and normative:
 
-- the prefix is `mabel-endpoints=`, compared case-insensitively, exactly as
-  `mabel=` is;
+- the prefix is `hearsay-endpoints=`, compared case-insensitively, exactly as
+  `hearsay=` is;
 - within one resource record, character-strings are concatenated with no
   separator; strings are never concatenated across records (unchanged, and it is
   what `TxtRecord::value()` already does);
@@ -563,7 +563,7 @@ Parsing, as strict as the existing rule and normative:
 - CNAME is followed to at most four links, unchanged (`MAX_CNAME_LINKS`).
 
 The arithmetic behind the caps. A TXT character-string holds at most 255 bytes.
-`mabel-endpoints=` is 16 bytes and an endpoint id renders as 52 characters, so
+`hearsay-endpoints=` is 16 bytes and an endpoint id renders as 52 characters, so
 one string holds `16 + 52 + 3 * 53 = 227` bytes for 4 endpoints and would need
 280 for a fifth. **Four endpoints is the most one character-string can carry.**
 A zone publishing 5 to 8 splits them across two character-strings in one record,
@@ -577,8 +577,8 @@ statement about any one of them. The applicability matrix:
 
 | The hostname came from | May yield an identity | May yield endpoints |
 |---|---|---|
-| the caller: a search box, `GET /api/resolve?input=`, `--from-host` | yes, from `mabel=` under the existing rules | yes, from the same response, for the identity that response resolved to |
-| a ledger's own `ProfileUpdate` claim, a stale local copy of `L` or the stored crawl generation for `L` | no: the claim is what verification checks, and this is not verification | only when the same response also carries `mabel=<the identity being resolved>` |
+| the caller: a search box, `GET /api/resolve?input=`, `--from-host` | yes, from `hearsay=` under the existing rules | yes, from the same response, for the identity that response resolved to |
+| a ledger's own `ProfileUpdate` claim, a stale local copy of `L` or the stored crawl generation for `L` | no: the claim is what verification checks, and this is not verification | only when the same response also carries `hearsay=<the identity being resolved>` |
 
 The second row is the rule that keeps a hostname from redirecting an identity
 that merely claimed it: a zone that names other endpoints but not this identity
@@ -591,22 +591,22 @@ recorded endpoint is dead can still find `L`'s new machines through the zone `L`
 already claimed.
 
 Nothing in this section affects verification. The five verification statuses
-stay five and stay about `mabel=` alone: a zone with an endpoints record and no
-`mabel=` record is still `unverified`, and the endpoints record is never read,
+stay five and stay about `hearsay=` alone: a zone with an endpoints record and no
+`hearsay=` record is still `unverified`, and the endpoints record is never read,
 written or cached by `verification/<identity_id>.json`. A hint that reaches a
 node holding nothing for you is a fetch that answers `NotFoundResp`, and nothing
 is authorized by a hint (proposal 001 section 4).
 
-### 7. The mabel link
+### 7. The hearsay link
 
-Decision: **one compact shareable form, `mabel://<identity id>[?endpoints=...]`,
+Decision: **one compact shareable form, `hearsay://<identity id>[?endpoints=...]`,
 with an exact grammar and no flexibility.**
 
 ```
-mabel://<identity-id>[?endpoints=<endpoint-id>[,<endpoint-id>]{0,3}]
+hearsay://<identity-id>[?endpoints=<endpoint-id>[,<endpoint-id>]{0,3}]
 ```
 
-- the scheme is `mabel`, followed by `://`;
+- the scheme is `hearsay`, followed by `://`;
 - the authority is exactly one identity id under the existing id codec, 52
   characters, and nothing else: no userinfo, no port;
 - the path is empty or a single `/`;
@@ -620,11 +620,11 @@ Refusal rules. Any other scheme, any other query key, a repeated `endpoints`,
 any path segment, a fragment, a port, userinfo, percent-encoding anywhere,
 whitespace anywhere, an empty `endpoints`, a duplicate endpoint, more than four
 endpoints, or an id that does not parse: refused whole, with code 2 and reason
-`invalid_mabel_link`. A link with three good endpoints and one bad one is
+`invalid_hearsay_link`. A link with three good endpoints and one bad one is
 refused, not trimmed, which is the same rule the DNS record follows and for the
 same reason.
 
-Decision: **one refusal spelling, `invalid_mabel_link`, on both surfaces, and
+Decision: **one refusal spelling, `invalid_hearsay_link`, on both surfaces, and
 `ResolveStatus` gains no value.** The CLI and `GET /api/resolve?input=` both
 answer code 2 with that reason and `details.input` holding the string as given.
 The four `ResolveStatus` values stay four: they report what DNS said, and a
@@ -664,12 +664,12 @@ and the matrix is:
 
 | Command and operand | The hints | Why |
 |---|---|---|
-| `mabel sync fetch <link>` | fetch the link's identity | the link names the ledger being fetched |
-| `mabel identity show <link>`, `mabel lookup <link>` | fetch the link's identity | same |
-| `mabel trust add --identity <alias\|id> --subject <link>` | fetch the subject | the subject is the ledger being fetched |
-| `mabel trust add --identity <link> ...` | ignored, with a warning on stderr | `--identity` names a local signer; this home already holds it |
-| `mabel witness add --identity <link> --witness <link>` | ignored on `--identity`, used to fetch `--witness` | the same split: signer local, subject fetched |
-| `mabel profile replace --identity <link>` | ignored, with a warning | local signer |
+| `hearsay sync fetch <link>` | fetch the link's identity | the link names the ledger being fetched |
+| `hearsay identity show <link>`, `hearsay lookup <link>` | fetch the link's identity | same |
+| `hearsay trust add --identity <alias\|id> --subject <link>` | fetch the subject | the subject is the ledger being fetched |
+| `hearsay trust add --identity <link> ...` | ignored, with a warning on stderr | `--identity` names a local signer; this home already holds it |
+| `hearsay witness add --identity <link> --witness <link>` | ignored on `--identity`, used to fetch `--witness` | the same split: signer local, subject fetched |
+| `hearsay profile replace --identity <link>` | ignored, with a warning | local signer |
 
 Ignoring rather than refusing keeps a link usable as a way to spell an id, which
 is the point of taking one everywhere. The warning names the flag so a user who
@@ -677,7 +677,7 @@ expected the hints to do something learns they did not.
 
 Where it surfaces:
 
-- the wallet search box takes it. `wallet-search` is relabelled `Mabel ID,
+- the wallet search box takes it. `wallet-search` is relabelled `Hearsay ID,
   handle or link`, and pasting a link navigates to the identity page and passes
   its `endpoints` to the fetch as `CallerHint` endpoints. Pasting a bare id
   navigates the same way with no hints, so finding the ledger falls to sources 3
@@ -686,17 +686,17 @@ Where it surfaces:
   machines the link names for that identity, which tells those machines this
   home's network address and which identity it is looking for.
 - the identity page offers `action-share`: the string with a copy control, the
-  same string as a QR square, and a `.mabel` file holding one line, the link,
+  same string as a QR square, and a `.hearsay` file holding one line, the link,
   UTF-8, trailing newline, no BOM. The share panel says what handing the link
   over discloses: the identity id, the machines that answer for it, and, to
   whoever uses it, this home's address.
-- the CLI takes a link **anywhere an `<alias|id>` is taken**, and adds `mabel
+- the CLI takes a link **anywhere an `<alias|id>` is taken**, and adds `hearsay
   identity share <alias|id> [--endpoints auto|<endpoint,...>] [--out <file>]
   [--qr]`. With `--endpoints auto` the link carries the identity's own
   advertised endpoints, or this node's endpoint id when the home can sign for
   the identity and the chain advertises nothing yet.
 
-Decision: **the parser lives in `mabel-core` and the UI never parses.** Core
+Decision: **the parser lives in `hearsay-core` and the UI never parses.** Core
 already owns the id codec and is IO-free, so the grammar above is a pure
 function with golden vectors, shared by the CLI, the node and the fixtures. The
 browser gets no second implementation: `GET /api/resolve/:hostname` becomes `GET
@@ -717,7 +717,7 @@ Decision: **there is one router, and every node serves it.** `api::wallet` and
 `api::witness` merge. `NodeRole` stops being read, `role` leaves `GET
 /api/node`, and what a node can do is read from what it holds:
 `identity_count` for signing, `witness_for` for accepting strangers' pushes.
-`mabel serve` replaces `mabel wallet serve` and `mabel witness run`, which
+`hearsay serve` replaces `hearsay wallet serve` and `hearsay witness run`, which
 survive as hidden undocumented aliases (decision 012 allows those).
 
 Decision: **`role` in `node.json` is recognised and ignored, with one warning
@@ -770,7 +770,7 @@ witness identity is a ledger it signs for, which is `GET /api/identities`. So:
   /api/identities/:identity_id/ledger?since=`, which already answer for any
   ledger this home holds.
 - `GET /api/identities/known` gains `offset`, `limit` and `more`, default limit
-  100 and maximum 256, matching `MAX_LIST_LIMIT` in `mabel-net`. A witness holds
+  100 and maximum 256, matching `MAX_LIST_LIMIT` in `hearsay-net`. A witness holds
   up to 10000 ledgers and the route is unpaged today.
 - `GET /api/forks` keeps its name and its optional `ledger_id` query on every
   node. A fork is a fact about a stored ledger and no other route reports it.
@@ -799,7 +799,7 @@ witness identity is a ledger it signs for, which is `GET /api/identities`. So:
   52 base32 characters and nothing in the string says which it is.
 
 Decision: **an id at a value surface must resolve to an identity, and an
-endpoint id is refused outright.** `mabel witness add --witness <id>` and the
+endpoint id is refused outright.** `hearsay witness add --witness <id>` and the
 `witnesses` array of `POST /api/identities/:identity_id/witnesses` refuse:
 
 - an id this home cannot resolve to a known identity, meaning it neither holds a
@@ -835,7 +835,7 @@ segment without ambiguity.
 
 Decision: **`List` answers only the ledgers a home is willing to be known to
 hold.** Today `List` enumerates everything stored, with no filter and no gate
-(`crates/mabel-net/src/server.rs`), which was harmless while the only nodes that
+(`crates/hearsay-net/src/server.rs`), which was harmless while the only nodes that
 published an address were witnesses. Once any identity can advertise its
 endpoints, a wallet that advertises makes its whole stored set enumerable by
 anyone who dials it, and a wallet's stored set is the list of identities its
@@ -893,7 +893,7 @@ both capabilities.
 | `http/witness-get-ledgers.json` | removed | `GET /api/identities/known` answers it |
 | `http/witness-get-ledger.json` | removed | `GET /api/identities/:identity_id` answers it |
 | `http/witness-get-ledger-events.json` | removed | `.../ledger?since=` answers it |
-| `cli/witness-run.json` | removed | `mabel serve` is one command |
+| `cli/witness-run.json` | removed | `hearsay serve` is one command |
 | `http/witness-get-forks.json` | renamed | to `http/node-get-forks.json` |
 | `http/wallet-get-node.json` | renamed, shared | to `http/node-get-node.json`: `role` out, `witness_for` in |
 | `http/wallet-get-witness-ledgers.json` | renamed | to `http/wallet-get-witness-holdings.json`, new route segment |
@@ -909,8 +909,8 @@ both capabilities.
 | `http/wallet-post-sync-push.json` | changed | per-witness rows carry the witness identity, the endpoint and `binding` |
 | `http/wallet-post-identity-fetch.json` | changed | `from_witness`, `unknown_witness` gone |
 | `http/wallet-post-identity-endpoints.json` | new | `POST /api/identities/:identity_id/endpoints` |
-| `cli/identity-share.json` | new | `mabel identity share` |
-| `cli/identity-endpoints-replace.json` | new | `mabel identity endpoints replace` |
+| `cli/identity-share.json` | new | `hearsay identity share` |
+| `cli/identity-endpoints-replace.json` | new | `hearsay identity endpoints replace` |
 | `cli/witness-add.json` | changed | `--witness <alias\|id>`, `--endpoints` |
 | `cli/witness-set-default.json` | changed | identity plus endpoints in `node.json` |
 | `cli/sync-push.json` | changed | `binding` per endpoint |
@@ -919,7 +919,7 @@ both capabilities.
 | `cli/identity-list.json` | changed | same |
 | `cli/identity-show.json` | changed | same, plus the machines row |
 | `cli/dev-seed.json` | changed | the seed creates a witness identity |
-| `cli/errors.json` | changed | `no_local_signer`, `invalid_mabel_link`, `unresolvable_witness`, `endpoint_not_identity`, `conflicting_source` |
+| `cli/errors.json` | changed | `no_local_signer`, `invalid_hearsay_link`, `unresolvable_witness`, `endpoint_not_identity`, `conflicting_source` |
 | the other 15 `http/*.json` | unchanged | graph, lookup, contact, keys, profile, verification, the four membership routes, the two trust routes |
 | the other 17 `cli/*.json` | unchanged | contact, graph, lookup, the five membership commands, trust, verify, `node id`, `node ticket`, export, profile |
 
@@ -951,7 +951,7 @@ change:
   the fetch route no longer refuses an unknown endpoint at all;
 - "`GET /api/resolve/:hostname` runs one TXT lookup ... Its four statuses": the
   path becomes `?input=`, the input widens to three kinds, the statuses stay
-  four, and a malformed input is `invalid_mabel_link` rather than a fifth
+  four, and a malformed input is `invalid_hearsay_link` rather than a fifth
   status;
 - "`POST /api/identities/:identity_id/fetch` ... A `from` naming an endpoint
   this wallet knows no witness at is refused with code 2 and reason
@@ -961,27 +961,27 @@ change:
 
 ### 10. Impact inventory
 
-- **`proto/mabel/v0/ledger.proto`**: `WitnessSet` and `EndpointAdvertisement`,
+- **`proto/hearsay/v0/ledger.proto`**: `WitnessSet` and `EndpointAdvertisement`,
   `EventBody.payload` variants 18 and 19, a comment on `WitnessConfig` saying it
   is readable and never written, and the header note that tags 10 to 19 are now
   spent. `files.proto` is unchanged; `sync.proto` gains a comment on `ListReq`
   recording that a node lists only what section 8 allows.
-- **`mabel-core`**: `validate.rs` gains `WITNESS_SET` and
+- **`hearsay-core`**: `validate.rs` gains `WITNESS_SET` and
   `ENDPOINT_ADVERTISEMENT` descriptors, `MAX_ENDPOINTS`, and two `EVENT_BODY`
   variants; `fold.rs` replaces `witnesses` with the three accessors of section
   3; `sign.rs` gains `build_witness_set` and `build_endpoint_advertisement` and
   puts `build_witness_config` behind a test-only gate; a new module owns the
-  `mabel://` grammar. Vectors: new golden vectors for a witness set, an empty
+  `hearsay://` grammar. Vectors: new golden vectors for a witness set, an empty
   witness set, an advertisement and an empty advertisement, plus link-parsing
   vectors; new rejection vectors for 17 witnesses, 9 endpoints, a duplicate in
   either list, a wrong-length entry, and an endpoint that is not a valid point.
   Every existing vector keeps its bytes: no existing rule changed.
-- **`mabel-net`**: `LedgerSummary` and every frame are untouched and
+- **`hearsay-net`**: `LedgerSummary` and every frame are untouched and
   `RejectCode::NotAdmitted` keeps its meaning; a pusher never tells a witness
   which witness identity it means, because the witness reads that from the
   chain. `server.rs` takes the `List` narrowing of section 8 as a `Store`
   contract: `Store::list` answers the enumerable set, not the stored set.
-- **`mabel-node`**: `witness/storage.rs` becomes the one store as
+- **`hearsay-node`**: `witness/storage.rs` becomes the one store as
   `node::LedgerStorage`, taking the four-clause admission rule, the
   `witness_for` set and the caps rename, and `wallet/store.rs` is deleted;
   `wallet/runtime.rs` and `witness/runtime.rs` merge into one runtime;
@@ -993,15 +993,15 @@ change:
   `plan_sources`, the visited-identity set and the dial budget; `graph/crawl.rs`
   takes the shared deadline; `wallet/core.rs::witnesses_of` and `wallet/sync.rs`
   take resolution, the binding label and the witness-ledger fetch from a
-  different endpoint; `verification/verify.rs` gains the `mabel-endpoints=`
+  different endpoint; `verification/verify.rs` gains the `hearsay-endpoints=`
   prefix, its parser and the applicability matrix; `api/wallet.rs` and
   `api/witness.rs` merge into one router with the routes of section 8;
   `api/parse.rs::witnesses` accepts identity ids and takes the two new refusals;
   `api/documents.rs` takes the document changes, and `WitnessNode.witnesses`
   stops being hardcoded empty, because a node that witnesses may also push.
   `home.rs` gains the `bindings/` path; `keys.rs` is unchanged.
-- **`mabel-cli`**: `witness add --identity <alias|id> --witness <alias|id>
-  [--endpoints <endpoint,...>]`; `witness set-default --witness <mabel-id>
+- **`hearsay-cli`**: `witness add --identity <alias|id> --witness <alias|id>
+  [--endpoints <endpoint,...>]`; `witness set-default --witness <hearsay-id>
   [--endpoints ...]`; `identity endpoints replace --identity <alias|id>
   --endpoints auto|<endpoint,...>`; `identity share`; `serve` with `wallet
   serve` and `witness run` hidden; `sync fetch --from-witness` and
@@ -1022,15 +1022,15 @@ change:
 - **e2e and stories**: story 005 is rewritten to the unified surface and loses
   every `witness-detail-*` assertion; story 001 exchanges a link where it
   exchanges a descriptor; story 004's two witnesses become two witness
-  identities; story 007 gains a `mabel-endpoints=` record and a resolve-by-link
+  identities; story 007 gains a `hearsay-endpoints=` record and a resolve-by-link
   case. Two new stories: reaching an identity by link with no witness in the
   topology at all, and rotating a witness's endpoint through section 5.5 with a
   client that only holds the stale advertisement.
 - **compose and images**: `docker/entrypoint.sh` grows one step, creating the
   witness identity, advertising the container's endpoint on it and listing it in
-  `witness_for`; `MABEL_PUBLISH_TICKET` writes a third file beside
-  `<prefix>.ticket` and `<prefix>.id`, the witness's Mabel id, and
-  `MABEL_WITNESSES` holds Mabel ids with their endpoints where it held endpoint
+  `witness_for`; `HEARSAY_PUBLISH_TICKET` writes a third file beside
+  `<prefix>.ticket` and `<prefix>.id`, the witness's Hearsay id, and
+  `HEARSAY_WITNESSES` holds Hearsay ids with their endpoints where it held endpoint
   ids. The ticket stays and stays load-bearing, because it is the bootstrap, and
   the two-phase bring-up of `tests/e2e/lib/docker.ts` stays for the same reason:
   a witness's identity exists no earlier than its endpoint did. `witnessId()`
@@ -1045,11 +1045,11 @@ change:
 | 033 payloads and the write path | tags 18 and 19, descriptors, field table, fold accessors, `build_witness_set` and `build_endpoint_advertisement`, `build_witness_config` behind a test-only gate, `witness add` and `POST .../witnesses` writing tag 19, the endpoints route, `dev seed`, golden and rejection vectors, and the minimum admission and config change that keeps push working: `witness_for` in `node.json` and the tag-19 clause | nothing |
 | 034 admission, `witness_for` and bindings | the four-clause rule with the pre-push state, the gated legacy clause, the advertisement invariant and its recheck, `bindings/<id>.json` and the 4.2 predicate, the witness-ledger fetch from another endpoint | 033 |
 | 035 resolution and hints | the eight sources, the visited-identity set, the dial budget and shared deadline, witness resolution as a base operation, `peers.json` objects with cap, age-out and eviction, the `node.json` bootstrap endpoints | 034 |
-| 036 links and DNS | the `mabel://` grammar in core with vectors, the outer decode rule, `mabel-endpoints=` parsing with the overflow rule and the applicability matrix, `GET /api/resolve?input=`, `mabel identity share`, QR and file output | 033 |
-| 037 one router, one store | `api::wallet` and `api::witness` merged, the two runtimes merged, `WalletReadStore` deleted, `LedgerStorage` serving both, `/api/ledgers*` folded in, paging on `known`, the `holdings` segment, the `List` narrowing, `mabel serve`, `role` recognised and ignored | 035, 036 |
+| 036 links and DNS | the `hearsay://` grammar in core with vectors, the outer decode rule, `hearsay-endpoints=` parsing with the overflow rule and the applicability matrix, `GET /api/resolve?input=`, `hearsay identity share`, QR and file output | 033 |
+| 037 one router, one store | `api::wallet` and `api::witness` merged, the two runtimes merged, `WalletReadStore` deleted, `LedgerStorage` serving both, `/api/ledgers*` folded in, paging on `known`, the `holdings` segment, the `List` narrowing, `hearsay serve`, `role` recognised and ignored | 035, 036 |
 | 038 fixtures and contracts | every fixture in the section 9 table, the `contracts/README.md` rewrites, the payload table amendment | 037 |
 | 039 UI | identity cards for witnesses, `/witness` removed, the `machines` row and its two sentences, share and endpoints actions, the consent panel text, the mock store and UI tests | 038 |
-| 040 topology and stories | entrypoint seeding, `MABEL_WITNESSES` and the third published file, compose overlays, zone files, story rewrites and the two new stories | 039 |
+| 040 topology and stories | entrypoint seeding, `HEARSAY_WITNESSES` and the third published file, compose overlays, zone files, story rewrites and the two new stories | 039 |
 
 The sequence keeps a working push path at every step. 033 flips the write path
 to tag 19, which is why it carries `witness_for` and the tag-19 admission clause
@@ -1111,7 +1111,7 @@ change documents, screens and topology and no admission or resolution rule.
   chain. Rejected: a paste into a search box would install a durable dial target
   for an identity the pasting user does not control, and the identity's own
   advertisement replaces the hint after the first fetch anyway.
-- **A second DNS name, `_mabel-endpoints.<hostname>`**. Two queries, two leaks,
+- **A second DNS name, `_hearsay-endpoints.<hostname>`**. Two queries, two leaks,
   and two hostname length caps for one hostname, 236 against 246, one of which
   the ledger scanner would have to enforce.
 - **Trimming an over-long DNS record or link to the cap** instead of discarding
@@ -1120,7 +1120,7 @@ change documents, screens and topology and no admission or resolution rule.
 - **A fifth `ResolveStatus` value, `invalid`.** Two spellings for one refusal: a
   client would branch on `status` for a malformed link and on `details.reason`
   for a malformed hostname.
-- **An `https://` universal link instead of a scheme**, `https://mabel.example/
+- **An `https://` universal link instead of a scheme**, `https://hearsay.example/
   <id>?endpoints=`. Needs a domain and a server that resolves it, which decision
   006 forbids, and it puts one operator between every two people who exchange an
   identity.
@@ -1194,7 +1194,7 @@ and the consent panel says so before the first advertisement is appended.
 Privacy, stated plainly and shown before the fact: an `EndpointAdvertisement`
 publishes the public key of a machine, permanently, to anyone who can name the
 ledger id, and anyone who reads it can dial that machine, which reveals the
-machine's address to them and to the relay. A `mabel-endpoints=` record does the
+machine's address to them and to the relay. A `hearsay-endpoints=` record does the
 same in public DNS. The resolver leak also widens: proposal 003 gave the system
 resolver the hostnames a user typed and the hostnames a verification refresh
 checked, and source 8's third input adds the hostname held in a stale local copy

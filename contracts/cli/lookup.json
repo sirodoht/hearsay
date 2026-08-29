@@ -1,9 +1,9 @@
 {
-  "command": "mabel lookup jqtnsb2me7mj5xsze4gavqklohqhdmkshfiz65khjmxtxjruqh2q --from alice --json",
+  "command": "hearsay lookup jqtnsb2me7mj5xsze4gavqklohqhdmkshfiz65khjmxtxjruqh2q --from alice --json",
   "cases": [
     {
       "case": "two-degrees",
-      "command": "mabel lookup jqtnsb2me7mj5xsze4gavqklohqhdmkshfiz65khjmxtxjruqh2q --from alice --json",
+      "command": "hearsay lookup jqtnsb2me7mj5xsze4gavqklohqhdmkshfiz65khjmxtxjruqh2q --from alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -163,7 +163,7 @@
     },
     {
       "case": "not-in-this-crawl",
-      "command": "mabel lookup jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --from alice --json",
+      "command": "hearsay lookup jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --from alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,

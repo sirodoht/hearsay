@@ -45,7 +45,7 @@ jobs:
   # The node embedding compiles without the webview glue, so the cheap checks
   # run on linux with no webkit and no Xcode: format, clippy, and the test that
   # boots the wallet node on a temp home and asks it GET /api/node. It needs no
-  # ui/dist, because the embed in mabel-node is declared allow_missing.
+  # ui/dist, because the embed in hearsay-node is declared allow_missing.
   checks:
     name: Node embedding checks
     runs-on: ubuntu-latest
@@ -116,7 +116,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mabel-app-${{ steps.build-id.outputs.short }}-macos
+          name: hearsay-app-${{ steps.build-id.outputs.short }}-macos
           if-no-files-found: error
           path: |
             ${{ steps.build.outputs.dmg }}
@@ -207,13 +207,13 @@ jobs:
           cd app/src-tauri
           app=$(find gen/apple/build -name "*.app" -type d -print | head -1)
           test -n "$app"
-          ditto -c -k --sequesterRsrc --keepParent "$app" mabel-ios-simulator.zip
+          ditto -c -k --sequesterRsrc --keepParent "$app" hearsay-ios-simulator.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mabel-app-${{ steps.sha.outputs.short }}-ios-simulator
+          name: hearsay-app-${{ steps.sha.outputs.short }}-ios-simulator
           if-no-files-found: error
-          path: app/src-tauri/mabel-ios-simulator.zip
+          path: app/src-tauri/hearsay-ios-simulator.zip
 
       # Everything below is the signed distribution path. It runs after the
       # simulator artifact is already uploaded, so a signing failure can never
@@ -326,7 +326,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: steps.distribution.outputs.enabled == 'true'
         with:
-          name: mabel-app-${{ steps.sha.outputs.short }}-ios-ipa
+          name: hearsay-app-${{ steps.sha.outputs.short }}-ios-ipa
           if-no-files-found: error
           path: ${{ steps.ipa.outputs.path }}
 
@@ -360,7 +360,7 @@ jobs:
           fastlane pilot upload \
             --api_key_path "$RUNNER_TEMP/asc-api-key.json" \
             --ipa "$IPA_PATH" \
-            --app_identifier dev.reamde.mabel \
+            --app_identifier dev.reamde.hearsay \
             --skip_submission true \
             --skip_waiting_for_build_processing true
 

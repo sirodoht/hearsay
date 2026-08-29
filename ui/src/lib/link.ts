@@ -1,4 +1,4 @@
-// The mabel link, built. The grammar lives in mabel-core and the browser gets no
+// The hearsay link, built. The grammar lives in hearsay-core and the browser gets no
 // second implementation of it: a link a person pastes goes to
 // `GET /api/resolve?input=` (proposal 006 section 7). The one thing read here is
 // the prefix, so a box that takes one identity takes the id and the id with its
@@ -17,11 +17,11 @@ export const MAX_LINK_MACHINES = 4;
  * reader nothing about what it names, so the prefix travels with it wherever a
  * person reads one (decision 019). Machine surfaces keep the bare id.
  */
-export const MABEL_PREFIX = "mabel://";
+export const HEARSAY_PREFIX = "hearsay://";
 
-/** One identity id as a person reads it: `mabel://<id>`. */
-export function mabelId(identityId: string): string {
-  return `${MABEL_PREFIX}${identityId.toLowerCase()}`;
+/** One identity id as a person reads it: `hearsay://<id>`. */
+export function hearsayId(identityId: string): string {
+  return `${HEARSAY_PREFIX}${identityId.toLowerCase()}`;
 }
 
 /** The 52 characters an identity id is spelled in, in either case. */
@@ -42,7 +42,7 @@ export const NOT_AN_IDENTITY = "This does not look like an identity.";
  * The identity id a box that takes one identity was given.
  *
  * The id and the same id with its prefix are one input (decision 019). Anything
- * else that begins `mabel://` is refused here rather than sent on, because the
+ * else that begins `hearsay://` is refused here rather than sent on, because the
  * node would answer about a value this box cannot carry. A string with no
  * prefix is passed through untouched: the node owns what an identity id is, and
  * this never becomes a second opinion about it.
@@ -52,11 +52,11 @@ export function identityIdInput(input: string): { id: string; error: null } | {
   error: string;
 } {
   const typed = input.trim();
-  const prefixed = typed.slice(0, MABEL_PREFIX.length).toLowerCase() === MABEL_PREFIX;
+  const prefixed = typed.slice(0, HEARSAY_PREFIX.length).toLowerCase() === HEARSAY_PREFIX;
   if (!prefixed) {
     return { id: typed, error: null };
   }
-  const rest = typed.slice(MABEL_PREFIX.length);
+  const rest = typed.slice(HEARSAY_PREFIX.length);
   if (BARE_ID.test(rest)) {
     return { id: rest.toLowerCase(), error: null };
   }
@@ -67,13 +67,13 @@ export function identityIdInput(input: string): { id: string; error: null } | {
 }
 
 /**
- * `mabel://<identity id>[?endpoints=<endpoint>[,<endpoint>]{0,3}]`, lowercase,
+ * `hearsay://<identity id>[?endpoints=<endpoint>[,<endpoint>]{0,3}]`, lowercase,
  * with no trailing slash. Endpoints past the fourth are left off rather than
  * making a link nothing will parse.
  */
-export function mabelLink(identityId: string, endpoints: string[] = []): string {
+export function hearsayLink(identityId: string, endpoints: string[] = []): string {
   const carried = endpoints.slice(0, MAX_LINK_MACHINES);
-  const id = mabelId(identityId);
+  const id = hearsayId(identityId);
   if (carried.length === 0) {
     return id;
   }
@@ -84,11 +84,11 @@ export function mabelLink(identityId: string, endpoints: string[] = []): string 
  * The file someone walks away with: one line, the link, UTF-8, a trailing
  * newline and no byte order mark.
  */
-export function mabelLinkFile(link: string): string {
+export function hearsayLinkFile(link: string): string {
   return `${link}\n`;
 }
 
 /** What the download is called: short, and named after the identity it opens. */
-export function mabelLinkFileName(identityId: string): string {
-  return `${identityId.slice(0, 8)}.mabel`;
+export function hearsayLinkFileName(identityId: string): string {
+  return `${identityId.slice(0, 8)}.hearsay`;
 }

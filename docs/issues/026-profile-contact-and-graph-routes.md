@@ -27,8 +27,8 @@ local contact store and lookup with `from`, per proposal 003 section 5.
 - New routes: profile replace (409 `no_op_profile_update`), forced
   verification, contact GET and PUT, lookup with `from`, graph read and graph
   sync.
-- CLI `mabel profile replace`, `mabel contact set`, `mabel graph sync` and
-  `mabel lookup <id> --from <alias|id>`, with the replacement diff and
+- CLI `hearsay profile replace`, `hearsay contact set`, `hearsay graph sync` and
+  `hearsay lookup <id> --from <alias|id>`, with the replacement diff and
   confirmation of section 1 and `--yes` to skip it.
 
 ## Acceptance criteria
@@ -46,5 +46,5 @@ local contact store and lookup with `from`, per proposal 003 section 5.
       409 `no_op_profile_update`.
 - [ ] tests: a profile body missing either key is refused; either key may be
       null.
-- [ ] tests: `mabel profile replace` prints the before-and-after diff and asks
+- [ ] tests: `hearsay profile replace` prints the before-and-after diff and asks
       for confirmation unless `--yes` is given.

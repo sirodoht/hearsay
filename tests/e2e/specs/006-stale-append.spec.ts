@@ -7,7 +7,7 @@ import {
   dcSh,
   docker,
   json,
-  mabel,
+  hearsay,
   mustRun,
   removeExtras,
   stdoutLines,
@@ -64,12 +64,12 @@ test("steps 2 and 3: the ledger names the witness, and a second machine", async 
   expectExit(
     dcSh(
       "alice",
-      `mabel witness add --identity mabel-demo-co --witness ${witnessIdentity} --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay witness add --identity hearsay-demo-co --witness ${witnessIdentity} --peer "$(cat /shared/witness.ticket)"`,
     ),
     0,
   );
   expectExit(
-    dcSh("alice", 'mabel sync push --identity mabel-demo-co --peer "$(cat /shared/witness.ticket)"'),
+    dcSh("alice", 'hearsay sync push --identity hearsay-demo-co --peer "$(cat /shared/witness.ticket)"'),
     0,
   );
   const ledger = await apiGet(WITNESS_URL, `/api/identities/${orgId}`);
@@ -89,20 +89,20 @@ test("steps 4 and 5: alice appends, the second machine wins the race", async () 
   expectExit(
     docker([
       "exec",
-      "mabel-alice-two",
+      "hearsay-alice-two",
       "sh",
       "-c",
-      `mabel trust add --issuer mabel-demo-co --subject ${aliceId} --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay trust add --issuer hearsay-demo-co --subject ${aliceId} --peer "$(cat /shared/witness.ticket)"`,
     ]),
     0,
   );
   expectExit(
     docker([
       "exec",
-      "mabel-alice-two",
+      "hearsay-alice-two",
       "sh",
       "-c",
-      'mabel sync push --identity mabel-demo-co --peer "$(cat /shared/witness.ticket)"',
+      'hearsay sync push --identity hearsay-demo-co --peer "$(cat /shared/witness.ticket)"',
     ]),
     0,
   );
@@ -195,7 +195,7 @@ test("step 7: alice's home holds the second machine's event at seq 4", async () 
   expect(held.body.events).toHaveLength(5);
 
   const trust = json(
-    expectExit(mabel("alice", ["trust", "list", "--issuer", "mabel-demo-co", "--json"]), 0),
+    expectExit(hearsay("alice", ["trust", "list", "--issuer", "hearsay-demo-co", "--json"]), 0),
   );
   expect(trust.head_seq).toBe(4);
   expect(trust.trust).toHaveLength(1);
@@ -231,10 +231,10 @@ test("step 10: the second machine reads the settled chain back", async () => {
   const text = expectExit(
     docker([
       "exec",
-      "mabel-alice-two",
+      "hearsay-alice-two",
       "sh",
       "-c",
-      `mabel verify trust --issuer mabel-demo-co --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay verify trust --issuer hearsay-demo-co --subject ${bobId} --from ${witnessId} --peer "$(cat /shared/witness.ticket)"`,
     ]),
     0,
   );
@@ -264,18 +264,18 @@ test("the same failure on the CLI is the same document", async () => {
     "exec",
     "-T",
     "alice",
-    "mabel",
+    "hearsay",
     "node",
     "id",
   ]).stdout.trim();
-  const secondNode = mustRun("docker", ["exec", "mabel-alice-two", "mabel", "node", "id"]).stdout.trim();
+  const secondNode = mustRun("docker", ["exec", "hearsay-alice-two", "hearsay", "node", "id"]).stdout.trim();
 
   expectExit(
-    mabel("alice", [
+    hearsay("alice", [
       "trust",
       "add",
       "--issuer",
-      "mabel-demo-co",
+      "hearsay-demo-co",
       "--subject",
       witnessId,
       "--no-sync",
@@ -285,10 +285,10 @@ test("the same failure on the CLI is the same document", async () => {
   expectExit(
     docker([
       "exec",
-      "mabel-alice-two",
+      "hearsay-alice-two",
       "sh",
       "-c",
-      `mabel trust add --issuer mabel-demo-co --subject ${secondNode} --peer "$(cat /shared/witness.ticket)" && mabel sync push --identity mabel-demo-co --peer "$(cat /shared/witness.ticket)"`,
+      `hearsay trust add --issuer hearsay-demo-co --subject ${secondNode} --peer "$(cat /shared/witness.ticket)" && hearsay sync push --identity hearsay-demo-co --peer "$(cat /shared/witness.ticket)"`,
     ]),
     0,
   );
@@ -297,7 +297,7 @@ test("the same failure on the CLI is the same document", async () => {
     expectExit(
       dcSh(
         "alice",
-        `mabel trust add --issuer mabel-demo-co --subject ${aliceNode} --peer "$(cat /shared/witness.ticket)" --json`,
+        `hearsay trust add --issuer hearsay-demo-co --subject ${aliceNode} --peer "$(cat /shared/witness.ticket)" --json`,
       ),
       50,
     ),
@@ -309,5 +309,5 @@ test("the same failure on the CLI is the same document", async () => {
 
 test("step 11: the second machine comes down", async () => {
   removeExtras();
-  expect(containerRunning("mabel-alice-two")).toBe(false);
+  expect(containerRunning("hearsay-alice-two")).toBe(false);
 });

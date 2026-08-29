@@ -89,7 +89,7 @@ describe("IdentityInline", () => {
   it("offers a copy button for the id on every line it draws", () => {
     host(<IdentityInline identity={document()} testId="who" />);
 
-    expect(within(screen.getByTestId("who")).getByLabelText("Copy Mabel ID")).toBeInTheDocument();
+    expect(within(screen.getByTestId("who")).getByLabelText("Copy Hearsay ID")).toBeInTheDocument();
   });
 
   it("titles a nameless identity with the first characters of its id", () => {
@@ -100,7 +100,7 @@ describe("IdentityInline", () => {
     const title = screen.getByTestId("who-name");
     expect(title).toHaveTextContent(`${ALICE.slice(0, 8)}\u2026`);
     expect(title).toHaveAttribute("data-placeholder-name", "true");
-    expect(title.textContent).not.toContain("mabel://");
+    expect(title.textContent).not.toContain("hearsay://");
     expect(screen.getByTestId("who")).toHaveAttribute("data-name-source", "id");
     expect(screen.getByTestId("who").querySelector("[data-value]")).toHaveAttribute(
       "data-truncated",

@@ -5,7 +5,7 @@
 - Test: `tests/e2e/specs/008-link-with-no-witness.spec.ts`
 
 Bob publishes the endpoint that answers for him on his own record, hands over a
-`mabel://` link, and somebody who has never heard of him reads that record with
+`hearsay://` link, and somebody who has never heard of him reads that record with
 every witness container stopped. An identity is reachable with no witness in the
 topology at all (proposal 006 section 2).
 
@@ -18,11 +18,11 @@ message; neither is authorization.
 ## Actors
 
 - bob: a node holding bob's key, compose service `bob`, API and UI on
-  `http://127.0.0.1:9082`. The identity being reached.
+  `http://127.0.0.1:9182`. The identity being reached.
 - the witness: compose service `witness`, stopped in step 4 and never started
   again in this story.
-- dana: a borrowed home, container `mabel-dana` on the compose network, API and
-  UI on `http://127.0.0.1:9085`. It holds no key, knows nobody, and configures
+- dana: a borrowed home, container `hearsay-dana` on the compose network, API and
+  UI on `http://127.0.0.1:9185`. It holds no key, knows nobody, and configures
   no witness. The one thing it is told is how to route to bob's endpoint.
 
 `dc` stands for `docker compose -f docker/compose.yaml`, run from the
@@ -31,9 +31,9 @@ repository root.
 ## Story
 
 1. `dc down -v && dc up -d --wait`. In bob's UI at
-   `http://127.0.0.1:9082/wallet`, create an identity with alias `bob` and kind
+   `http://127.0.0.1:9182/wallet`, create an identity with alias `bob` and kind
    `person`. He names no witness and pushes nothing: this story is about an
-   identity no witness keeps a copy of. `bob_node="$(dc exec -T bob mabel node
+   identity no witness keeps a copy of. `bob_node="$(dc exec -T bob hearsay node
    id)"` is the endpoint his home runs on.
 2. Publish that endpoint on bob's own record. Open
    `identity-card-link-<bob_id>`, then `action-endpoints-summary` under the
@@ -48,35 +48,35 @@ repository root.
    `share-machine-count` saying how many endpoints it names, `share-qr` holding
    the same string as a square to scan, `share-download` offering it as a file,
    and `share-disclosure` saying what handing it over gives away. The CLI builds
-   the same string from the same record, and `mabel node ticket` prints the
+   the same string from the same record, and `hearsay node ticket` prints the
    address to go with it:
    ```sh
-   dc exec -T bob mabel identity share bob --json
-   dc exec -T bob mabel node ticket --port 9072
+   dc exec -T bob hearsay identity share bob --json
+   dc exec -T bob hearsay node ticket --port 9172
    ```
 4. Stop every witness and start a home that has none: `dc stop witness`. Then
    ```sh
-   docker volume create mabel-dana-home
-   docker run -d --name mabel-dana --network mabel_mabel \
-     --volume mabel-dana-home:/data \
-     --env MABEL_RELAY=disabled \
-     --env MABEL_HTTP_BIND=0.0.0.0:9085 --env MABEL_IROH_PORT=9075 \
-     --publish 9085:9085 \
-     mabel:dev serve --http 0.0.0.0:9085 --iroh-port 9075 --peer "$bob_ticket"
-   until curl -fsS http://127.0.0.1:9085/api/node >/dev/null; do sleep 1; done
+   docker volume create hearsay-dana-home
+   docker run -d --name hearsay-dana --network hearsay_hearsay \
+     --volume hearsay-dana-home:/data \
+     --env HEARSAY_RELAY=disabled \
+     --env HEARSAY_HTTP_BIND=0.0.0.0:9185 --env HEARSAY_IROH_PORT=9175 \
+     --publish 9185:9185 \
+     hearsay:dev serve --http 0.0.0.0:9185 --iroh-port 9175 --peer "$bob_ticket"
+   until curl -fsS http://127.0.0.1:9185/api/node >/dev/null; do sleep 1; done
    ```
-   No `MABEL_WAIT_FOR_TICKET`, so this home configures no witness at all.
-5. Open `http://127.0.0.1:9085/wallet` and paste the link into
+   No `HEARSAY_WAIT_FOR_TICKET`, so this home configures no witness at all.
+5. Open `http://127.0.0.1:9185/wallet` and paste the link into
    `wallet-search-input`, then click `wallet-search-submit`. The browser parses
    no link: the box hands the string to the node, which owns the grammar
    (proposal 006 section 7).
 6. Fetch. Click `identity-fetch-button`.
-7. Tear down: `docker rm -f mabel-dana && docker volume rm mabel-dana-home`,
+7. Tear down: `docker rm -f hearsay-dana && docker volume rm hearsay-dana-home`,
    then `dc down -v`.
 
 ## Verified outcomes
 
-- Step 1: `GET http://127.0.0.1:9082/api/identities/<bob_id>` answers
+- Step 1: `GET http://127.0.0.1:9182/api/identities/<bob_id>` answers
   `witnesses: []` and `endpoints: []`.
 - Step 2's consent panel carries all three sentences, in this order: `The
   endpoint's id stays readable forever by anyone who can name this identity.`,
@@ -91,15 +91,15 @@ repository root.
   with `payload_kind: "endpoint_advertisement"` and payload `{"endpoints":
   ["<bob_node>"]}`. On the screen that entry's closed line reads `published the
   endpoints that answer for it`.
-- Step 3: the link is exactly `mabel://<bob_id>?endpoints=<bob_node>`,
+- Step 3: the link is exactly `hearsay://<bob_id>?endpoints=<bob_node>`,
   `share-machine-count` reads `The link names 1 endpoint.`, `share-download`
-  carries `download="<first 8 characters of bob_id>.mabel"`, and
-  `share-disclosure` holds the three sentences of proposal 006 section 7. `mabel
+  carries `download="<first 8 characters of bob_id>.hearsay"`, and
+  `share-disclosure` holds the three sentences of proposal 006 section 7. `hearsay
   identity share bob --json` answers the same `link`, `endpoints ==
   [bob_node]` and `endpoints_from: "advertised"`, because the record now names
   an endpoint and `auto` reads the record first.
-- Step 4: `mabel-witness` is not running and
-  `http://127.0.0.1:9080/api/node` answers nothing. Dana's `GET /api/node`
+- Step 4: `hearsay-witness` is not running and
+  `http://127.0.0.1:9180/api/node` answers nothing. Dana's `GET /api/node`
   answers `identity_count: 0`, `ledger_count: 0`, `witness_for: []` and
   `witnesses: []`, `GET /api/witnesses` answers an empty list, and its node page
   says so in one sentence: `node-no-keys` reads `This home holds no keys, so it
@@ -135,4 +135,4 @@ exceeds the story text above.
   shared UI helpers wait on them: `identity-detail`, `identity-cards` and
   `wallet-search`.
 - Step 4's wait is `expect.poll` on `GET /api/node` rather than a shell loop,
-  and the spec asserts `mabel-witness` is not running through `docker inspect`.
+  and the spec asserts `hearsay-witness` is not running through `docker inspect`.

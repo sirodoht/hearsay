@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
 # One image for every node (proposal 001 section 11, ticket 015). One command
-# serves them all: `mabel serve`, over whatever the home holds.
+# serves them all: `hearsay serve`, over whatever the home holds.
 #
 # Build from the repository root:
-#   docker build -f docker/Dockerfile -t mabel:dev .
+#   docker build -f docker/Dockerfile -t hearsay:dev .
 
 # ---------------------------------------------------------------------------
 # Stage 1: the UI bundle, so `ui/dist` exists when rust-embed compiles it in.
@@ -38,25 +38,25 @@ WORKDIR /src
 # sources, so editing a crate does not rebuild every dependency. `protoc` comes
 # from protoc-bin-vendored, so no system package is needed.
 COPY Cargo.toml Cargo.lock ./
-COPY crates/mabel-proto/Cargo.toml crates/mabel-proto/
-COPY crates/mabel-core/Cargo.toml crates/mabel-core/
-COPY crates/mabel-net/Cargo.toml crates/mabel-net/
-COPY crates/mabel-node/Cargo.toml crates/mabel-node/
-COPY crates/mabel-cli/Cargo.toml crates/mabel-cli/
+COPY crates/hearsay-proto/Cargo.toml crates/hearsay-proto/
+COPY crates/hearsay-core/Cargo.toml crates/hearsay-core/
+COPY crates/hearsay-net/Cargo.toml crates/hearsay-net/
+COPY crates/hearsay-node/Cargo.toml crates/hearsay-node/
+COPY crates/hearsay-cli/Cargo.toml crates/hearsay-cli/
 RUN set -eux; \
-    for crate in mabel-proto mabel-core mabel-net mabel-node; do \
+    for crate in hearsay-proto hearsay-core hearsay-net hearsay-node; do \
         mkdir -p "crates/$crate/src"; \
         : > "crates/$crate/src/lib.rs"; \
     done; \
-    mkdir -p crates/mabel-cli/src; \
-    echo 'fn main() {}' > crates/mabel-cli/src/main.rs; \
-    echo 'fn main() {}' > crates/mabel-proto/build.rs
+    mkdir -p crates/hearsay-cli/src; \
+    echo 'fn main() {}' > crates/hearsay-cli/src/main.rs; \
+    echo 'fn main() {}' > crates/hearsay-proto/build.rs
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
-    cargo build --release --locked --package mabel-cli
+    cargo build --release --locked --package hearsay-cli
 
 # The sources. `contracts/` is compiled in with include_str! and `proto/` is
-# what mabel-proto's build script reads.
+# what hearsay-proto's build script reads.
 COPY proto proto
 COPY contracts contracts
 COPY crates crates
@@ -69,10 +69,10 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/src/target,sharing=locked \
     set -eux; \
     find crates proto contracts ui -type f -exec touch {} +; \
-    cargo build --release --locked --package mabel-cli; \
+    cargo build --release --locked --package hearsay-cli; \
     mkdir -p /out; \
-    cp target/release/mabel /out/mabel; \
-    /out/mabel --version
+    cp target/release/hearsay /out/hearsay; \
+    /out/hearsay --version
 
 # ---------------------------------------------------------------------------
 # Stage 3: the runtime. No compiler, no npm, no package installs: the scripts
@@ -84,31 +84,31 @@ FROM debian:bookworm-slim AS runtime
 # the runtime user, so an empty named volume mounted over either one inherits
 # that ownership instead of root's.
 RUN set -eux; \
-    groupadd --system --gid 10001 mabel; \
-    useradd --system --uid 10001 --gid mabel --home-dir /home/mabel --create-home mabel; \
+    groupadd --system --gid 10001 hearsay; \
+    useradd --system --uid 10001 --gid hearsay --home-dir /home/hearsay --create-home hearsay; \
     mkdir -p /data /shared; \
-    chown mabel:mabel /data /shared; \
+    chown hearsay:hearsay /data /shared; \
     chmod 700 /data
 
-COPY --from=build /out/mabel /usr/local/bin/mabel
-COPY docker/entrypoint.sh /usr/local/bin/mabel-entrypoint
-COPY docker/healthcheck.sh /usr/local/bin/mabel-healthcheck
-RUN chmod 0755 /usr/local/bin/mabel-entrypoint /usr/local/bin/mabel-healthcheck
+COPY --from=build /out/hearsay /usr/local/bin/hearsay
+COPY docker/entrypoint.sh /usr/local/bin/hearsay-entrypoint
+COPY docker/healthcheck.sh /usr/local/bin/hearsay-healthcheck
+RUN chmod 0755 /usr/local/bin/hearsay-entrypoint /usr/local/bin/hearsay-healthcheck
 
 # The home lives on a volume; keys and ledgers survive a recreate.
-ENV MABEL_HOME=/data
+ENV HEARSAY_HOME=/data
 VOLUME ["/data"]
 
 # TCP for the HTTP API and the UI, UDP for the Iroh endpoint. Compose fixes
 # both per service; these are the defaults of `node.json` and of the entrypoint.
-EXPOSE 9080/tcp
-EXPOSE 9070/udp
+EXPOSE 9180/tcp
+EXPOSE 9170/udp
 
-USER mabel
+USER hearsay
 WORKDIR /data
 
-# The entrypoint prepares the home and then execs `mabel <command>`. What the
+# The entrypoint prepares the home and then execs `hearsay <command>`. What the
 # node can do is read from the home the entrypoint prepared, not from the
 # command (proposal 006 section 8).
-ENTRYPOINT ["/usr/local/bin/mabel-entrypoint"]
-CMD ["serve", "--iroh-port", "9070"]
+ENTRYPOINT ["/usr/local/bin/hearsay-entrypoint"]
+CMD ["serve", "--iroh-port", "9170"]

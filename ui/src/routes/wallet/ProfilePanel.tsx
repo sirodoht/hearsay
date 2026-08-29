@@ -26,7 +26,7 @@ function shown(value: string | null): string {
  * proposal 005).
  *
  * The confirmation shows the before-and-after diff, the same one
- * `mabel profile replace` prints.
+ * `hearsay profile replace` prints.
  */
 export function ProfilePanel({
   identity,

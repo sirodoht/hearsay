@@ -5,13 +5,13 @@
 
 ## Goal
 
-`mabel-node` owns a node home on disk with the exact layout of proposal 001
+`hearsay-node` owns a node home on disk with the exact layout of proposal 001
 section 8, a typed `node.json`, atomic writes, the permission rules, key
 generation and a rebuildable head cache.
 
 ## Scope
 
-- Home resolution: `$MABEL_HOME`, then `~/.mabel`, overridable with `--home`
+- Home resolution: `$HEARSAY_HOME`, then `~/.hearsay`, overridable with `--home`
   (section 8).
 - Every path in the section 8 tree: `node.json`, `node.key`,
   `identities/<id>/meta.json`, `identities/<id>/{active,reserve}.key`,

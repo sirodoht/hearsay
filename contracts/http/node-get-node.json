@@ -5,7 +5,7 @@
   "response": {
     "ok": true,
     "endpoint_id": "fd2ijzgxe3qk64jeqbgwjgqcg2cnmyyrfwghb6oar2wbg5ddxvla",
-    "http_bind": "127.0.0.1:9080",
+    "http_bind": "127.0.0.1:9180",
     "relay": "n0",
     "witnesses": [
       "zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq",
@@ -31,7 +31,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "request rejected: Host header must be 127.0.0.1:9080 or localhost:9080",
+        "message": "request rejected: Host header must be 127.0.0.1:9180 or localhost:9180",
         "details": {
           "reason": "host_not_loopback",
           "host": "evil.example"

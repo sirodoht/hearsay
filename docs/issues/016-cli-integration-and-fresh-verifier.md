@@ -63,8 +63,8 @@ deliberately not ticketed here.
    sequence in the answer is the observable evidence.
 3. A witness refuses the inception of an identity-rooted ledger:
    `Push` wraps a `SignedEvent` two levels down and an identity root already
-   reaches depth 7 of the 8 `mabel_core::validate::MAX_NESTING` allows, so the
+   reaches depth 7 of the 8 `hearsay_core::validate::MAX_NESTING` allows, so the
    witness answers `MALFORMED` at seq 0. The suite verifies the
    identity-rooted attestation from the home that holds it instead. The fix
-   belongs to `mabel-net`, which should scan a nested `SignedEvent` from depth
+   belongs to `hearsay-net`, which should scan a nested `SignedEvent` from depth
    0 rather than from its position in the request frame.

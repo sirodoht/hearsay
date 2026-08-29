@@ -1,9 +1,9 @@
 {
-  "command": "mabel membership list --ledger alice --json",
+  "command": "hearsay membership list --ledger alice --json",
   "cases": [
     {
       "case": "one-open-invitation",
-      "command": "mabel membership list --ledger alice --json",
+      "command": "hearsay membership list --ledger alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -34,7 +34,7 @@
     },
     {
       "case": "after-the-admission",
-      "command": "mabel membership list --ledger alice --json",
+      "command": "hearsay membership list --ledger alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,

@@ -6,7 +6,7 @@
 ## Goal
 
 One script walks the compose topology through the whole product story with the
-CLI, so a reader sees mabel work without reading the tests.
+CLI, so a reader sees hearsay work without reading the tests.
 
 ## Scope
 
@@ -37,7 +37,7 @@ deliberately not ticketed here.
 ## Deviations
 
 1. Phase 11 lists what the witness holds over the HTTP debug API
-   (`curl http://127.0.0.1:9080/api/ledgers | jq`), not the CLI: the CLI has no
+   (`curl http://127.0.0.1:9180/api/ledgers | jq`), not the CLI: the CLI has no
    `witness list` command, deliberately, because enumerating one witness's
    ledgers is a diagnostic and not a product surface (proposal 001 section 6,
    flag D). Phases 1 to 10 use only the CLI surface of section 9 and the

@@ -21,7 +21,7 @@ describe("the witness list", () => {
     await screen.findByTestId("witness-cards");
 
     const card = screen.getByTestId(`identity-card-${REACHABLE_WITNESS}`);
-    // The name its profile publishes, and its Mabel ID under it: a witness is
+    // The name its profile publishes, and its Hearsay ID under it: a witness is
     // an identity, so it is named like one.
     expect(card).toHaveTextContent("the co-op witness");
     expect(card).toHaveTextContent(REACHABLE_WITNESS);

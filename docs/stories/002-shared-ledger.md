@@ -12,12 +12,12 @@ signed.
 ## Actors
 
 - alice: wallet node, compose service `alice`, API and UI on
-  `http://127.0.0.1:9081`. Founder and controller of the shared ledger.
+  `http://127.0.0.1:9181`. Founder and controller of the shared ledger.
 - bob: wallet node, compose service `bob`, API and UI on
-  `http://127.0.0.1:9082`. The invitee, who signs his own acceptance.
+  `http://127.0.0.1:9182`. The invitee, who signs his own acceptance.
 - the witness: a node that keeps other people's records, compose service
-  `witness`, API and UI on `http://127.0.0.1:9080`. `witness_identity` is the
-  Mabel id a record names; `witness_id` is the endpoint that answers for it.
+  `witness`, API and UI on `http://127.0.0.1:9180`. `witness_identity` is the
+  Hearsay id a record names; `witness_id` is the endpoint that answers for it.
 
 `dc` stands for `docker compose -f docker/compose.yaml`, run from the
 repository root. Bob's wallet UI has membership forms in the Actions section of
@@ -33,21 +33,21 @@ those forms render.
    inception byte for byte, which is what an invitation needs (proposal 002
    section 8), so this story exports its own:
    ```sh
-   dc exec -T bob mabel identity export bob --out /tmp/bob.descriptor
-   docker cp mabel-bob:/tmp/bob.descriptor /tmp/bob.descriptor
-   docker cp /tmp/bob.descriptor mabel-alice:/tmp/bob.descriptor
-   dc exec -T alice mabel identity export alice --out /tmp/alice.descriptor
-   docker cp mabel-alice:/tmp/alice.descriptor /tmp/alice.descriptor
-   docker cp /tmp/alice.descriptor mabel-bob:/tmp/alice.descriptor
+   dc exec -T bob hearsay identity export bob --out /tmp/bob.descriptor
+   docker cp hearsay-bob:/tmp/bob.descriptor /tmp/bob.descriptor
+   docker cp /tmp/bob.descriptor hearsay-alice:/tmp/bob.descriptor
+   dc exec -T alice hearsay identity export alice --out /tmp/alice.descriptor
+   docker cp hearsay-alice:/tmp/alice.descriptor /tmp/alice.descriptor
+   docker cp /tmp/alice.descriptor hearsay-bob:/tmp/alice.descriptor
    ```
-   Each export prints `exported mabel://<id> to <path> (N bytes)` and a second
+   Each export prints `exported hearsay://<id> to <path> (N bytes)` and a second
    line `declared kind person, raw root, 0 witnesses`. The count is the raw endpoints
    the retired tag-11 list holds, and these chains hold none: a descriptor
    carries endpoints to dial, and a witness set names identities, which is not
    the same thing (proposal 006 section 1). Alice and bob each hold one person
    identity, both name the witness identity and both are pushed.
-2. In alice's UI at `http://127.0.0.1:9081/wallet`, click
-   `identity-create-summary` to unfold the create form, type `mabel-demo-co`
+2. In alice's UI at `http://127.0.0.1:9181/wallet`, click
+   `identity-create-summary` to unfold the create form, type `hearsay-demo-co`
    into `identity-create-alias`, select `organization` in
    `identity-create-declared-kind`, paste `alice_id` into
    `identity-create-founder`, and click `identity-create-submit`. Record
@@ -62,43 +62,43 @@ those forms render.
    52-character key values with that sentence and proposal 005 moved it beside
    the principals it is about, so the values themselves are read from the
    routes:
-   `GET http://127.0.0.1:9081/api/identities/<org_id>` carries no `active_key`
+   `GET http://127.0.0.1:9181/api/identities/<org_id>` carries no `active_key`
    and no `reserve_commit` (absent, not null), and
-   `GET http://127.0.0.1:9081/api/identities/<org_id>/keys` answers 409 with
+   `GET http://127.0.0.1:9181/api/identities/<org_id>/keys` answers 409 with
    `details.reason == "no_keys_held"`.
 4. Alice invites bob as a controller:
    ```sh
-   dc exec -T alice mabel membership invite --ledger mabel-demo-co --by alice \
+   dc exec -T alice hearsay membership invite --ledger hearsay-demo-co --by alice \
      --invitee /tmp/bob.descriptor --role controller --out /tmp/invitation.bundle
    ```
-   It prints `invited mabel://<bob_id> as controller at seq 1 of
-   mabel://<org_id>` and `wrote /tmp/invitation.bundle (2 events, N bytes)`.
+   It prints `invited hearsay://<bob_id> as controller at seq 1 of
+   hearsay://<org_id>` and `wrote /tmp/invitation.bundle (2 events, N bytes)`.
 5. Carry the bundle to bob's machine, which shares no disk with alice's:
    ```sh
-   docker cp mabel-alice:/tmp/invitation.bundle /tmp/invitation.bundle
+   docker cp hearsay-alice:/tmp/invitation.bundle /tmp/invitation.bundle
    bundle="$(base64 -w0 /tmp/invitation.bundle)"
    ```
 6. Bob's wallet folds the bundle and answers the accept surface, then signs:
    ```sh
    surface="$(curl -fsS -X POST \
-     -H 'Origin: http://127.0.0.1:9082' -H 'Content-Type: application/json' \
+     -H 'Origin: http://127.0.0.1:9182' -H 'Content-Type: application/json' \
      --data "{\"invitation_bundle_base64\":\"$bundle\"}" \
-     "http://127.0.0.1:9082/api/identities/$bob_id/memberships/acceptances")"
+     "http://127.0.0.1:9182/api/identities/$bob_id/memberships/acceptances")"
    acceptance_base64="$(printf '%s' "$surface" | jq -r .acceptance_base64)"
    ```
    The surface is the fold of the bundle, not a claim the file makes.
 7. Carry the acceptance back as the file a controller admits. The base64 in the
-   response is the same bytes `mabel membership accept --out` writes:
+   response is the same bytes `hearsay membership accept --out` writes:
    ```sh
    printf '%s' "$acceptance_base64" | base64 -d > /tmp/acceptance.file
-   docker cp /tmp/acceptance.file mabel-alice:/tmp/acceptance.file
-   dc exec -T alice mabel membership admit --ledger mabel-demo-co --by alice \
+   docker cp /tmp/acceptance.file hearsay-alice:/tmp/acceptance.file
+   dc exec -T alice hearsay membership admit --ledger hearsay-demo-co --by alice \
      /tmp/acceptance.file
    ```
-   It prints `admitted mabel://<bob_id> as controller at seq 2 of
-   mabel://<org_id>`.
-8. Read the membership state: `dc exec -T alice mabel membership list --ledger
-   mabel-demo-co`.
+   It prints `admitted hearsay://<bob_id> as controller at seq 2 of
+   hearsay://<org_id>`.
+8. Read the membership state: `dc exec -T alice hearsay membership list --ledger
+   hearsay-demo-co`.
 9. Read the same state in alice's UI. Reload `identity-card-link-<org_id>` and
    read the Principals card, which renders the `principals` array the identity
    document carries.
@@ -107,13 +107,13 @@ those forms render.
     bob's home answers the surface as a document and signs the acceptance, and
     alice cancels the open invitation:
     ```sh
-    dc exec -T alice mabel membership invite --ledger alice --by alice \
+    dc exec -T alice hearsay membership invite --ledger alice --by alice \
       --invitee /tmp/bob.descriptor --role controller --out /tmp/raw.bundle
-    docker cp mabel-alice:/tmp/raw.bundle /tmp/raw.bundle
-    docker cp /tmp/raw.bundle mabel-bob:/tmp/raw.bundle
-    dc exec -T bob mabel membership accept /tmp/raw.bundle --as bob \
+    docker cp hearsay-alice:/tmp/raw.bundle /tmp/raw.bundle
+    docker cp /tmp/raw.bundle hearsay-bob:/tmp/raw.bundle
+    dc exec -T bob hearsay membership accept /tmp/raw.bundle --as bob \
       --out /tmp/raw.acceptance --yes --json
-    dc exec -T alice mabel membership remove --ledger alice --by alice \
+    dc exec -T alice hearsay membership remove --ledger alice --by alice \
       --member "$bob_id" --json
     ```
     `--yes` is required with `--json`: without it the command exits 2 with
@@ -127,7 +127,7 @@ those forms render.
     the event id from `trust-appended-event` as `org_attestation`.
 12. Push before the ledger names a witness, which the witness refuses:
     ```sh
-    dc exec -T alice sh -c 'mabel sync push --identity mabel-demo-co --to '"$witness_id"' \
+    dc exec -T alice sh -c 'hearsay sync push --identity hearsay-demo-co --to '"$witness_id"' \
       --peer "$(cat /shared/witness.ticket)" --json'
     ```
 13. Name the witness on the shared ledger's own chain, in alice's UI: click
@@ -140,10 +140,10 @@ those forms render.
     (proposal 004): the wallet UI has no verify screen, so this is the whole of
     the step, run once for the text form and once with `--json`:
     ```sh
-    dc exec -T alice sh -c 'mabel verify trust --issuer mabel-demo-co \
+    dc exec -T alice sh -c 'hearsay verify trust --issuer hearsay-demo-co \
       --subject '"$bob_id"' --from '"$witness_id"' \
       --peer "$(cat /shared/witness.ticket)"'
-    dc exec -T alice sh -c 'mabel verify trust --issuer mabel-demo-co \
+    dc exec -T alice sh -c 'hearsay verify trust --issuer hearsay-demo-co \
       --subject '"$bob_id"' --from '"$witness_id"' \
       --peer "$(cat /shared/witness.ticket)" --json'
     ```
@@ -155,12 +155,12 @@ those forms render.
   `identity == alice_id` and `is_root == true`, `invitee == bob_id`, `role:
   "controller"`, `controller_on_raw_root: false` and `warning: null`, plus a
   non-empty `acceptance_base64`.
-- Step 8 prints `mabel://<org_id>: 2 principals, 0 open invitations up to seq
-  2`, one `controller mabel://<alice_id> (<key>) root` line and one `controller
-  mabel://<bob_id> (<key>)` line, and an `invitation ... offers controller to
-  mabel://<bob_id>, accepted` line. The identity on each of those lines carries
+- Step 8 prints `hearsay://<org_id>: 2 principals, 0 open invitations up to seq
+  2`, one `controller hearsay://<alice_id> (<key>) root` line and one `controller
+  hearsay://<bob_id> (<key>)` line, and an `invitation ... offers controller to
+  hearsay://<bob_id>, accepted` line. The identity on each of those lines carries
   the prefix and the active key beside it does not: both are 52 base32
-  characters, and only one of them is a Mabel ID. `--json` gives `root:
+  characters, and only one of them is a Hearsay ID. `--json` gives `root:
   "identity"`, `principals` sorted by ascending `identity`, and
   `invitations[0].status == "accepted"`.
 - Step 9's Principals card holds exactly two `principal-row-*` elements, one
@@ -174,38 +174,38 @@ those forms render.
   device keeps for her. Bob is a stranger to this home, so
   `identity-detail-principal-<bob_id>-name` is the stand-in title, the first
   eight characters of his id and an ellipsis, with `data-placeholder-name`
-  `true`; alice's reads `false`. His whole Mabel ID sits under it, which is what
+  `true`; alice's reads `false`. His whole Hearsay ID sits under it, which is what
   the row is for.
 - Step 10's accept document, the `controller-on-a-raw-root` case of
   `contracts/cli/membership-accept.json`, answers `ledger_id == alice_id`,
   `declared_kind: "person"`, `root: "raw"`, `controller_on_raw_root: true` and
   `warning` exactly: `accepting a controller role on a raw-rooted ledger means
-  signing as mabel://<alice_id>: every event you append to it is that identity's
+  signing as hearsay://<alice_id>: every event you append to it is that identity's
   own event`. The text form prints that sentence prefixed `warning: ` before
   anything is signed.
 - Step 10's removal document answers `principal_removed: false` (bob signed an
   acceptance but nobody admitted it), `invitation_cancelled == <the step 10
   invitation event>`, `target == bob_id`, `removal_seq: 3` and `head_seq: 3`:
   alice's ledger was at seq 1 after story 001 step 7, the invitation landed at
-  seq 2 and the removal at seq 3. The text form prints `removed mabel://<bob_id>
-  at seq 3 of mabel://<alice_id>` and `cancelled open invitation <invitation
+  seq 2 and the removal at seq 3. The text form prints `removed hearsay://<bob_id>
+  at seq 3 of hearsay://<alice_id>` and `cancelled open invitation <invitation
   event>`.
 - Replaying step 7 exits 50 with `Replay error: this acceptance was already
-  admitted at seq 2 of mabel://<org_id>` and `details.reason ==
+  admitted at seq 2 of hearsay://<org_id>` and `details.reason ==
   "acceptance_already_used"`.
 - Step 12 exits 30 with `details.reason == "all_witnesses_failed"`,
   `details.results[0].status == "rejected"` and `details.results[0].reject_code
   == "NOT_ADMITTED"`: a witness admits a ledger only when the pushed chain
   names it.
-- Step 11: `GET http://127.0.0.1:9081/api/identities/<org_id>` answers
+- Step 11: `GET http://127.0.0.1:9181/api/identities/<org_id>` answers
   `identity.trust[0].subject == bob_id`, `identity.trust[0].revoked == false`
   and `identity.trust[0].attestation_event == org_attestation`. The trust list
   is keyed by the identity trusted, so the entry that said it is read there.
 - Step 13's push report reads `push-status-<witness_id>` `accepted` and
   `push-stored-<witness_id>` `5`.
 - Step 14 exits 0 and prints five lines: `trusted: true`, then `valid as of
-  seq 4 of mabel://<org_id>, fetched from <witness_id> at <RFC 3339 UTC>; no
-  revocation up to seq 4`, then `signed by principal mabel://<alice_id> (<alice
+  seq 4 of hearsay://<org_id>, fetched from <witness_id> at <RFC 3339 UTC>; no
+  revocation up to seq 4`, then `signed by principal hearsay://<alice_id> (<alice
   active key>)`, then `subject control was not proven to this verifier; the
   issuer is responsible for out-of-band confirmation`, then `Verified means this
   identity signed this statement at this position in its chain. It is not proof
@@ -218,16 +218,16 @@ those forms render.
   `signing_principal.key` alice's active key, and `subject_control` and
   `verified_means` the two standing sentences.
 - A fresh home reaches the same answer:
-  `docker run --rm --network mabel_mabel --volume mabel_witness-ticket:/shared:ro
-  --env MABEL_WAIT_FOR_TICKET=/shared/witness mabel:dev verify trust --issuer
+  `docker run --rm --network hearsay_hearsay --volume hearsay_witness-ticket:/shared:ro
+  --env HEARSAY_WAIT_FOR_TICKET=/shared/witness hearsay:dev verify trust --issuer
   "$org_id" --subject "$bob_id" --from "$witness_id"` exits 0 with `trusted:
   true` and the same signing principal.
-- Bob acts from his own home (ticket 031): `dc exec -T bob sh -c 'mabel sync
+- Bob acts from his own home (ticket 031): `dc exec -T bob sh -c 'hearsay sync
   fetch '"$org_id"' --from '"$witness_id"' --peer "$(cat
   /shared/witness.ticket)"' --json` reports `controlled_by == "<bob_id>"`;
-  then `dc exec -T bob sh -c 'mabel trust add --issuer '"$org_id"' --subject
+  then `dc exec -T bob sh -c 'hearsay trust add --issuer '"$org_id"' --subject
   '"$alice_id"' --peer "$(cat /shared/witness.ticket)"'` exits 0 and `dc exec
-  -T bob sh -c 'mabel sync push --identity '"$org_id"' --peer "$(cat
+  -T bob sh -c 'hearsay sync push --identity '"$org_id"' --peer "$(cat
   /shared/witness.ticket)"'` is accepted; a fresh verifier of that
   attestation names bob as the signing principal.
 
@@ -237,7 +237,7 @@ Where `tests/e2e/specs/002-shared-ledger.spec.ts` departs from or exceeds the
 story text above.
 
 - Step 5 carries the bundle without a host copy: the spec runs `docker exec
-  mabel-alice base64 -w0 /tmp/invitation.bundle` and posts that string. Step 7
+  hearsay-alice base64 -w0 /tmp/invitation.bundle` and posts that string. Step 7
   still decodes on the host and `docker cp`s the file in, as written.
 - Step 10 runs `membership remove` only in its `--json` form. Removal is
   one-shot, so a second run would have nothing to cancel and the text form

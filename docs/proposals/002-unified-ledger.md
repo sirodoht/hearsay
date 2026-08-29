@@ -8,7 +8,7 @@
 
 ## Context
 
-Proposal 001 gives mabel two ledger types. A person ledger is self-keyed and
+Proposal 001 gives hearsay two ledger types. A person ledger is self-keyed and
 takes trust events; an organization ledger holds no key of its own, is
 controlled by people, and is the only place membership events are legal. The
 split duplicates the fold, the field table, the commands and the screens, denies
@@ -56,7 +56,7 @@ organization ledger, and it is a cryptographic fact, not a label.
 validity, authorization, or any verification outcome. Verifier and UI output
 call it the **declared kind** so nobody reads it as a checked claim.
 
-Restating hearsay pitfall 6 for the unified inception: two inceptions with
+Restating original-prototype pitfall 6 for the unified inception: two inceptions with
 identical bytes derive identical ids, and 001 defended against that with
 different payload tags for person and organization. That defense is now the root
 `oneof`, whose tags differ; two identity roots differ by founder and two raw
@@ -103,7 +103,7 @@ folded from `0..=i-1`:
   ledger at least one `CONTROLLER` principal must remain, and the raw root is
   never removable.
 
-**Accept surface** (001 section 3.8): before signing, `mabel membership accept`
+**Accept surface** (001 section 3.8): before signing, `hearsay membership accept`
 and the wallet screen show the ledger's root variant, its current controllers
 and the offered role, and warn explicitly when the offer is `CONTROLLER` on a
 raw-rooted ledger, because accepting there means signing as that identity.
@@ -126,13 +126,13 @@ with `signing_principal` added to the text and the `--json` document.
 
 Decision: one scheme across CLI, HTTP and UI, under decision 012. `organization`
 is a declared kind, not a ledger type, so naming the principal commands after it
-would put the split back in the interface: nobody should type `mabel
+would put the split back in the interface: nobody should type `hearsay
 organization invite --organization <their own person ledger>`. The neutral,
 accurate word is **membership**.
 
-- CLI: `mabel identity create --alias <a> [--kind person|organization|agent|
+- CLI: `hearsay identity create --alias <a> [--kind person|organization|agent|
   service] [--founder <alias|id>]`, where `--founder` selects an identity root
-  and its absence a raw root; `mabel membership invite|accept|admit|remove
+  and its absence a raw root; `hearsay membership invite|accept|admit|remove
   --ledger <alias|id>`. Hidden undocumented aliases: `org`, `member`.
 - HTTP: `POST /identities {alias, kind, founder?}`; `POST
   /identities/:id/memberships/invitations`, `/acceptances`, `/removals`;
@@ -212,35 +212,35 @@ Rows for `SignedEvent`, `EventBody`, `WitnessConfig`, `TrustAttestation` and
 ### 10. Migration
 
 Nothing is deployed. Tickets 002, 003, 004 and 007 are done and committed, so
-the fold exists; ticket 009 (`mabel-net`) is in flight and joins the changing
+the fold exists; ticket 009 (`hearsay-net`) is in flight and joins the changing
 list; ticket 001 is still open and lands the unified schema. Ticket 005 becomes
 the membership fold on top of the committed 004 fold rather than merging with
 it. Surviving untouched: the four digest domains and `event_id` derivation
 (`digest.rs`), the canonical encoder (`encoding.rs`), the scanner machinery in
 `validate.rs` (`MessageDescriptor`, `FieldDescriptor`, `Oneof`, `Scanned`,
 `scan`, `MAX_NESTING`), the id codecs (`id.rs`), the on-disk layout and atomic
-writes (`mabel-node`), and every transport frame, cap and budget (`sync.proto`,
+writes (`hearsay-node`), and every transport frame, cap and budget (`sync.proto`,
 001 section 5). Changing:
 
-- `proto/mabel/v0/ledger.proto`: section 7, including the payload tag
+- `proto/hearsay/v0/ledger.proto`: section 7, including the payload tag
   renumbering. `files.proto`: `InvitationBundle.ledger_prefix` and
   `AcceptanceFile.sig` becoming `signature`.
-- `proto/mabel/v0/sync.proto` and `crates/mabel-net` (ticket 009, in flight):
-  `LedgerSummary.kind` becomes `DeclaredKind declared_kind`, the `mabel-net`
+- `proto/hearsay/v0/sync.proto` and `crates/hearsay-net` (ticket 009, in flight):
+  `LedgerSummary.kind` becomes `DeclaredKind declared_kind`, the `hearsay-net`
   descriptor accepts enum values 3 and 4, and the witness UI labels that column
   "declared".
-- `crates/mabel-core/src/sign.rs`: `build_person_inception` and
+- `crates/hearsay-core/src/sign.rs`: `build_person_inception` and
   `build_org_inception` collapse into `build_inception` taking a root;
   `build_org_invite|acceptance|removal` become `build_membership_*`;
   `build_acceptance` keeps its name with renamed fields.
-- `crates/mabel-core/src/validate.rs`: `PERSON_INCEPTION` and `ORG_INCEPTION`
+- `crates/hearsay-core/src/validate.rs`: `PERSON_INCEPTION` and `ORG_INCEPTION`
   become `INCEPTION`, `RAW_ROOT`, `IDENTITY_ROOT`; the `ORG_*` descriptors
   become `MEMBERSHIP_*`; the `EVENT_BODY` oneof is renumbered; "kind matches the
   variant" becomes "kind is defined" plus "exactly one root variant"; the seq-0
   rule "`author_key` equals the root key for the present root variant" is added;
   and `verify_inception_standalone` returns the root key and requires a raw root
   while ignoring declared kind.
-- `crates/mabel-core/src/fold.rs`: `LedgerKind` becomes the advisory declared
+- `crates/hearsay-core/src/fold.rs`: `LedgerKind` becomes the advisory declared
   kind; `PersonState` and `OrgState` collapse into the principal map plus the
   root, and the invitation table moves out of `OrgState` into `LedgerState` for
   every ledger, keyed by event id with identity, key, role and status; seeding
@@ -260,7 +260,7 @@ writes (`mabel-node`), and every transport frame, cap and budget (`sync.proto`,
   key, removal of the raw root, removal leaving no controller, unset kind, no
   root variant, a seq-0 `author_key` mismatch per root variant, and four
   acceptance transplants (other ledger, invitation, identity, key).
-- `crates/mabel-node/src/home.rs`: `IdentityKind` gains `Organization` (renamed
+- `crates/hearsay-node/src/home.rs`: `IdentityKind` gains `Organization` (renamed
   from `Org`), `Agent` and `Service`, and becomes advisory. Key custody changes
   shape, since a ledger may hold no key of its own yet be controllable locally:
   `IdentityMeta` records which local identity signs for it and

@@ -10,7 +10,7 @@ import {
   dcSh,
   docker,
   json,
-  mabel,
+  hearsay,
   resetTopologyWithResolver,
   stdoutLines,
   until,
@@ -51,9 +51,9 @@ test.describe.configure({ mode: "serial" });
  * `composeDown` names both files, so the resolver, the zone volume and the
  * overlay's network are gone whether the run ends here or in global teardown.
  */
-const RESOLVER = "mabel-resolver";
+const RESOLVER = "hearsay-resolver";
 const ZONE_PATH = "/etc/coredns/zones/example.zone";
-const RESOLVER_IMAGE = "mabel-resolver:dev";
+const RESOLVER_IMAGE = "hearsay-resolver:dev";
 
 /** 25 hours: past the 24-hour freshness window of a verified result. */
 const STALE_AFTER_MS = 25 * 60 * 60 * 1000;
@@ -106,7 +106,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 /**
- * One `mabel-endpoints=` record, split across two character-strings.
+ * One `hearsay-endpoints=` record, split across two character-strings.
  *
  * A TXT character-string holds 255 bytes, so a label naming five endpoints has
  * to be split; a reader joins the strings back with no separator before it
@@ -116,7 +116,7 @@ test.beforeAll(async ({ browser }) => {
 function endpointsRecord(label: string, endpoints: string[]): string {
   const head = endpoints.slice(0, -1).map((endpoint) => `${endpoint},`).join("");
   const tail = endpoints[endpoints.length - 1];
-  return `_mabel.${label} IN TXT "mabel-endpoints=${head}" "${tail}"`;
+  return `_hearsay.${label} IN TXT "hearsay-endpoints=${head}" "${tail}"`;
 }
 
 /**
@@ -124,8 +124,8 @@ function endpointsRecord(label: string, endpoints: string[]): string {
  * The serial has to rise or CoreDNS's `file` plugin keeps serving what it
  * loaded, and the health record has to stay or the container goes unhealthy.
  *
- * `claims` is the `mabel=` record at each label, `endpoints` the
- * `mabel-endpoints=` record beside it. The `many-machines` label of
+ * `claims` is the `hearsay=` record at each label, `endpoints` the
+ * `hearsay-endpoints=` record beside it. The `many-machines` label of
  * `docker/dns/zones/example.zone` is kept whole, because the five ids on it
  * are what the split rule is read against and no container answers at any of
  * them.
@@ -141,7 +141,7 @@ function zoneText(
 ): string {
   const records = [
     ...Object.entries(claims).map(
-      ([label, identity]) => `_mabel.${label} IN TXT "mabel=${identity}"`,
+      ([label, identity]) => `_hearsay.${label} IN TXT "hearsay=${identity}"`,
     ),
     ...Object.entries(endpoints).map(([label, listed]) => endpointsRecord(label, listed)),
   ].join("\n");
@@ -154,8 +154,8 @@ function zoneText(
     "@   IN NS  ns.example.",
     "ns  IN A   127.0.0.1",
     "",
-    '_mabel.health IN TXT "mabel=health"',
-    `_mabel.many-machines IN TXT "mabel=${MANY_MACHINES_IDENTITY}"`,
+    '_hearsay.health IN TXT "hearsay=health"',
+    `_hearsay.many-machines IN TXT "hearsay=${MANY_MACHINES_IDENTITY}"`,
     endpointsRecord("many-machines", MANY_MACHINES),
     records,
     "",
@@ -165,7 +165,7 @@ function zoneText(
 /**
  * One TXT query over the resolver a wallet actually uses.
  *
- * The mabel image carries no `dig`, so the query runs in a throwaway
+ * The hearsay image carries no `dig`, so the query runs in a throwaway
  * container sharing the wallet's network namespace: same `127.0.0.11`
  * embedded resolver, same forwarding to `172.29.0.53`.
  */
@@ -285,7 +285,7 @@ test("step 1: story 001 steps 1 to 12, and carol in bob's home", async () => {
   const state = await story001Steps1to7(alicePage, bobPage, resetTopologyWithResolver);
   witnessId = state.witnessId;
   witnessIdentity = state.witnessIdentity;
-  aliceNodeId = expectExit(mabel("alice", ["node", "id"]), 0).stdout.trim();
+  aliceNodeId = expectExit(hearsay("alice", ["node", "id"]), 0).stdout.trim();
   aliceId = state.aliceId;
   bobId = state.bobId;
 
@@ -311,21 +311,21 @@ test("step 1: story 001 steps 1 to 12, and carol in bob's home", async () => {
     // A witness refuses a ledger whose chain does not name it, so without
     // this the push answers NOT_ADMITTED and the crawl has nothing to read.
     expectExit(
-      mabel("bob", ["witness", "add", "--identity", "carol", "--witness", witnessIdentity]),
+      hearsay("bob", ["witness", "add", "--identity", "carol", "--witness", witnessIdentity]),
       0,
     );
     expectExit(
-      dcSh("bob", 'mabel sync push --identity carol --peer "$(cat /shared/witness.ticket)"'),
+      dcSh("bob", 'hearsay sync push --identity carol --peer "$(cat /shared/witness.ticket)"'),
       0,
     );
     carolAttestation = json(
       expectExit(
-        mabel("bob", ["trust", "add", "--issuer", "bob", "--subject", carolId, "--json"]),
+        hearsay("bob", ["trust", "add", "--issuer", "bob", "--subject", carolId, "--json"]),
         0,
       ),
     ).attestation_event;
     expectExit(
-      dcSh("bob", 'mabel sync push --identity bob --peer "$(cat /shared/witness.ticket)"'),
+      dcSh("bob", 'hearsay sync push --identity bob --peer "$(cat /shared/witness.ticket)"'),
       0,
     );
   });
@@ -344,8 +344,8 @@ test("step 1: story 001 steps 1 to 12, and carol in bob's home", async () => {
 
 test("steps 2 and 3: the resolver answers, and the TXT records name the run's ids", async () => {
   // Ticket 032's wiring, on the shape proposal 006 gave it: the wallets start
-  // pointed at the test resolver and with `<mabel id>=<endpoint id>` in
-  // `MABEL_WITNESSES`, so node.json names the witness identity and the endpoint
+  // pointed at the test resolver and with `<hearsay id>=<endpoint id>` in
+  // `HEARSAY_WITNESSES`, so node.json names the witness identity and the endpoint
   // that answers for it, which is the crawler's third source.
   const node = await apiGet(ALICE_URL, "/api/node");
   expect(node.body.witnesses).toEqual([witnessId]);
@@ -357,7 +357,7 @@ test("steps 2 and 3: the resolver answers, and the TXT records name the run's id
     witnessId,
   ]);
 
-  // _mabel.bob.example names carol on purpose: a record that exists and
+  // _hearsay.bob.example names carol on purpose: a record that exists and
   // claims the wrong identity is what "mismatched" is about. alice.example
   // gains the endpoints that answer for her beside the id she claims.
   writeFileBase64(
@@ -374,21 +374,21 @@ test("steps 2 and 3: the resolver answers, and the TXT records name the run's id
   // The `file` plugin rereads the zone within five seconds of the serial
   // rising, so no restart and no healthcheck wait is needed.
   await until(
-    "_mabel.alice.example to answer with alice's id",
+    "_hearsay.alice.example to answer with alice's id",
     // The label carries two records now, the claim and the endpoints beside it,
     // so the claim is looked for among them rather than being the whole answer.
-    () => digFromWallet("mabel-alice", "_mabel.alice.example").includes(`"mabel=${aliceId}"`),
+    () => digFromWallet("hearsay-alice", "_hearsay.alice.example").includes(`"hearsay=${aliceId}"`),
     30_000,
     1_000,
   );
-  expect(digFromWallet("mabel-bob", "_mabel.bob.example")).toBe(`"mabel=${carolId}"`);
-  expect(digFromWallet("mabel-alice", "_mabel.nobody.example")).toBe("");
+  expect(digFromWallet("hearsay-bob", "_hearsay.bob.example")).toBe(`"hearsay=${carolId}"`);
+  expect(digFromWallet("hearsay-alice", "_hearsay.nobody.example")).toBe("");
 });
 
 test("steps 4 and 5: the profile is replaced, and the same replacement is refused", async () => {
   const replaced = json(
     expectExit(
-      mabel("alice", [
+      hearsay("alice", [
         "profile",
         "replace",
         "--identity",
@@ -433,7 +433,7 @@ test("steps 4 and 5: the profile is replaced, and the same replacement is refuse
 
   const again = json(
     expectExit(
-      mabel("alice", [
+      hearsay("alice", [
         "profile",
         "replace",
         "--identity",
@@ -471,7 +471,7 @@ test("step 6: a forced check answers verified, and the UI marks the hostname row
   expect(typeof checked.checked_at_ms).toBe("number");
   expect(checked.last_verified_at_ms).toBe(checked.checked_at_ms);
   expect(checked.detail).toBe(
-    `a TXT record at _mabel.alice.example. carries mabel=${aliceId}`,
+    `a TXT record at _hearsay.alice.example. carries hearsay=${aliceId}`,
   );
   aliceCheckedAtMs = checked.checked_at_ms;
 
@@ -497,7 +497,7 @@ test("step 6: a forced check answers verified, and the UI marks the hostname row
 
 test("step 7: bob.example mismatches, nobody.example is unverified, carol is unclaimed", async () => {
   expectExit(
-    mabel("bob", [
+    hearsay("bob", [
       "profile",
       "replace",
       "--identity",
@@ -515,7 +515,7 @@ test("step 7: bob.example mismatches, nobody.example is unverified, carol is unc
   expect(mismatched.hostname).toBe("bob.example");
   expect(mismatched.last_verified_at_ms).toBeNull();
   expect(mismatched.detail).toBe(
-    "the mabel= record at _mabel.bob.example. names another identity",
+    "the hearsay= record at _hearsay.bob.example. names another identity",
   );
 
   const mismatchedRow = await openHostnameRow(bobPage, BOB_URL, bobId);
@@ -525,7 +525,7 @@ test("step 7: bob.example mismatches, nobody.example is unverified, carol is unc
   // Changing the hostname invalidates the verdict: the cache entry is bound
   // to the hostname it verified, so the new claim starts unchecked.
   expectExit(
-    mabel("bob", [
+    hearsay("bob", [
       "profile",
       "replace",
       "--identity",
@@ -542,7 +542,7 @@ test("step 7: bob.example mismatches, nobody.example is unverified, carol is unc
   expect(rebound.hostname).toBe("nobody.example");
   expect(rebound.status).not.toBe("verified");
   // No verdict at all, which is its own word: `unverified` is a lookup that
-  // found no mabel= record, and no lookup has run against this claim.
+  // found no hearsay= record, and no lookup has run against this claim.
   expect(rebound.status).toBe("unchecked");
   expect(rebound.checked_at_ms).toBeNull();
   expect(rebound.stale).toBe(false);
@@ -550,7 +550,7 @@ test("step 7: bob.example mismatches, nobody.example is unverified, carol is unc
 
   const unverified = await forceCheck(BOB_URL, bobId);
   expect(unverified.status).toBe("unverified");
-  expect(unverified.detail).toBe("_mabel.nobody.example. holds no mabel= TXT record");
+  expect(unverified.detail).toBe("_hearsay.nobody.example. holds no hearsay= TXT record");
   bobCheckedAtMs = unverified.checked_at_ms;
 
   const unverifiedRow = await openHostnameRow(bobPage, BOB_URL, bobId);
@@ -624,7 +624,7 @@ test("with the resolver stopped, a failed check never overwrites a decisive resu
   expect(alice.last_verified_at_ms).toBe(aliceCheckedAtMs);
   expect(alice.stale).toBe(false);
   expect(alice.unreachable.checked_at_ms).toBeGreaterThan(aliceCheckedAtMs);
-  expect(alice.unreachable.detail).toContain("the query for _mabel.alice.example. failed:");
+  expect(alice.unreachable.detail).toContain("the query for _hearsay.alice.example. failed:");
 
   expect(bob.hostname).toBe("nobody.example");
   expect(bob.checked_at_ms).toBeGreaterThan(bobCheckedAtMs);
@@ -658,7 +658,7 @@ test("a verified result older than a day renders as stale, not as a plain check"
     status: "verified",
     checked_at_ms: aliceCheckedAtMs - STALE_AFTER_MS,
     last_verified_at_ms: aliceCheckedAtMs - STALE_AFTER_MS,
-    detail: `a TXT record at _mabel.alice.example. carries mabel=${aliceId}`,
+    detail: `a TXT record at _hearsay.alice.example. carries hearsay=${aliceId}`,
     unreachable: null,
   };
   expectExit(
@@ -683,7 +683,7 @@ test("the resolver comes back and alice verifies again", async () => {
   expectExit(docker(["start", RESOLVER], 60_000), 0);
   await until(
     "the resolver to answer again",
-    () => digFromWallet("mabel-alice", "_mabel.alice.example").includes(`"mabel=${aliceId}"`),
+    () => digFromWallet("hearsay-alice", "_hearsay.alice.example").includes(`"hearsay=${aliceId}"`),
     60_000,
     1_000,
   );
@@ -711,7 +711,7 @@ test("verification gates nothing: the pinned trust report is unchanged", async (
 test("a replacement that omits the hostname clears it", async () => {
   const cleared = json(
     expectExit(
-      mabel("bob", [
+      hearsay("bob", [
         "profile",
         "replace",
         "--identity",
@@ -759,7 +759,7 @@ test("a display name that reads as an id or hides a control character is refused
   for (const [displayName, reason] of cases) {
     const refused = json(
       expectExit(
-        mabel("alice", [
+        hearsay("alice", [
           "profile",
           "replace",
           "--identity",
@@ -792,7 +792,7 @@ test("a display name that reads as an id or hides a control character is refused
 test("step 9: the private note is alice's alone", async () => {
   const set = json(
     expectExit(
-      mabel("alice", [
+      hearsay("alice", [
         "contact",
         "set",
         bobId,
@@ -828,7 +828,7 @@ test("step 9: the private note is alice's alone", async () => {
   });
   expect(written.status).toBe(200);
   expect(written.body.contact.nickname).toBe("Bob at the print shop");
-  const shown = json(expectExit(mabel("alice", ["contact", "show", bobId, "--json"]), 0));
+  const shown = json(expectExit(hearsay("alice", ["contact", "show", bobId, "--json"]), 0));
   expect(shown.contact.nickname).toBe("Bob at the print shop");
 
   // Nothing was signed and nothing was pushed: bob's own wallet holds no note
@@ -840,7 +840,7 @@ test("step 9: the private note is alice's alone", async () => {
 test("step 10: the graph is synchronized from the UI, and carol is two hops away", async () => {
   // Bob's profile events matter to the crawl, so his ledger goes to the
   // witness before alice reads it from there.
-  expectExit(dcSh("bob", 'mabel sync push --identity bob --peer "$(cat /shared/witness.ticket)"'), 0);
+  expectExit(dcSh("bob", 'hearsay sync push --identity bob --peer "$(cat /shared/witness.ticket)"'), 0);
 
   // The sync reads what witnesses hold, so the one control that starts one
   // lives on the witnesses screen (decision 017). There is no graph screen and
@@ -912,14 +912,14 @@ test("step 10: the graph is synchronized from the UI, and carol is two hops away
 
   // The CLI answers the same question from the stored generation. A CLI sync
   // needs the witness ticket, because that process holds no seeded address.
-  expectExit(dcSh("alice", 'mabel graph sync --peer "$(cat /shared/witness.ticket)"'), 0);
+  expectExit(dcSh("alice", 'hearsay graph sync --peer "$(cat /shared/witness.ticket)"'), 0);
   const document = json(
-    expectExit(mabel("alice", ["lookup", carolId, "--from", "alice", "--json"]), 0),
+    expectExit(hearsay("alice", ["lookup", carolId, "--from", "alice", "--json"]), 0),
   );
   expect(document.degrees).toBe(2);
   expect(document.paths[0].hops).toHaveLength(2);
 
-  const text = expectExit(mabel("alice", ["lookup", carolId, "--from", "alice"]), 0);
+  const text = expectExit(hearsay("alice", ["lookup", carolId, "--from", "alice"]), 0);
   const lines = stdoutLines(text);
   expect(lines[0]).toBe(`(no name) (${shown(carolId)})`);
   expect(lines[1]).toBe(`from Alice Example (${shown(aliceId)})`);
@@ -1098,7 +1098,7 @@ test("step 10: the wallet home lists who it knows of, and the tab narrows it", a
 
 test("step 11: an identity nobody in this crawl trusts answers with no path", async () => {
   const document = json(
-    expectExit(mabel("alice", ["lookup", witnessId, "--from", "alice", "--json"]), 0),
+    expectExit(hearsay("alice", ["lookup", witnessId, "--from", "alice", "--json"]), 0),
   );
   expect(document.ok).toBe(true);
   expect(document.degrees).toBeNull();
@@ -1106,7 +1106,7 @@ test("step 11: an identity nobody in this crawl trusts answers with no path", as
   expect(document.trust).toEqual([]);
   expect(document.reverse).toEqual({ best_effort: true, entries: [] });
 
-  const text = expectExit(mabel("alice", ["lookup", witnessId, "--from", "alice"]), 0);
+  const text = expectExit(hearsay("alice", ["lookup", witnessId, "--from", "alice"]), 0);
   expect(stdoutLines(text)[2]).toBe(
     "no path in this crawl, which is not the same as no relationship",
   );
@@ -1147,14 +1147,14 @@ test("step 12: the search box takes a hostname and opens the identity it names",
     "verified",
   );
 
-  // A hostname the resolver answers for and no mabel record backs says what
+  // A hostname the resolver answers for and no hearsay record backs says what
   // the lookup answered, and navigates nowhere.
   await alicePage.goto(`${ALICE_URL}/wallet`);
   await alicePage.getByTestId("wallet-search-input").fill("nobody.example");
   await alicePage.getByTestId("wallet-search-submit").click();
   const status = alicePage.getByTestId("wallet-search-status");
   await expect(status).toHaveAttribute("data-status", "no_record");
-  await expect(status).toContainText("_mabel.nobody.example.");
+  await expect(status).toContainText("_hearsay.nobody.example.");
   await expect(status).toContainText("names no identity");
   await expect(alicePage).toHaveURL(`${ALICE_URL}/wallet`);
 
@@ -1164,7 +1164,7 @@ test("step 12: the search box takes a hostname and opens the identity it names",
 });
 
 test("a label's endpoints are read whole, and a link resolves the same way", async () => {
-  // `mabel-endpoints=` sits beside `mabel=` at the same label and names the
+  // `hearsay-endpoints=` sits beside `hearsay=` at the same label and names the
   // endpoints that answer for whatever identity that label claims. Alice's
   // label carries two, split across two character-strings, and the reader
   // joins them back before it parses anything (proposal 006 section 6).
@@ -1181,7 +1181,7 @@ test("a label's endpoints are read whole, and a link resolves the same way", asy
   expect(many.body.identity_id).toBe(MANY_MACHINES_IDENTITY);
   expect(many.body.endpoints).toEqual([...MANY_MACHINES].sort());
 
-  // A label with no `mabel-endpoints=` record answers with no endpoints, which
+  // A label with no `hearsay-endpoints=` record answers with no endpoints, which
   // is not a failure: the identity is still named.
   const bob = await apiGet(ALICE_URL, "/api/resolve?input=bob.example");
   expect(bob.body.status).toBe("resolved");
@@ -1192,11 +1192,11 @@ test("a label's endpoints are read whole, and a link resolves the same way", asy
   // identity and the endpoints the link named (proposal 006 section 7).
   const link = json(
     expectExit(
-      mabel("bob", ["identity", "share", "carol", "--endpoints", witnessId, "--json"]),
+      hearsay("bob", ["identity", "share", "carol", "--endpoints", witnessId, "--json"]),
       0,
     ),
   ).link;
-  expect(link).toBe(`mabel://${carolId}?endpoints=${witnessId}`);
+  expect(link).toBe(`hearsay://${carolId}?endpoints=${witnessId}`);
 
   const resolved = await apiGet(ALICE_URL, `/api/resolve?input=${encodeURIComponent(link)}`);
   expect(resolved.body.input_kind).toBe("link");
@@ -1261,7 +1261,7 @@ test("bob taking alice's name changes what is shown, never which id is shown", a
   // Anybody may publish any display name, so bob publishes alice's. The
   // screens that render him must still say which identity he is.
   expectExit(
-    mabel("bob", [
+    hearsay("bob", [
       "profile",
       "replace",
       "--identity",
@@ -1272,7 +1272,7 @@ test("bob taking alice's name changes what is shown, never which id is shown", a
     ]),
     0,
   );
-  expectExit(dcSh("bob", 'mabel sync push --identity bob --peer "$(cat /shared/witness.ticket)"'), 0);
+  expectExit(dcSh("bob", 'hearsay sync push --identity bob --peer "$(cat /shared/witness.ticket)"'), 0);
 
   await alicePage.goto(`${ALICE_URL}/witnesses`);
   const synced = alicePage.waitForResponse(
@@ -1332,7 +1332,7 @@ test("step 13: the witnesses screen, what one holds, and one deliberate fetch", 
   await alicePage.getByTestId("nav-witnesses").click();
   await expect(alicePage).toHaveURL(`${ALICE_URL}/witnesses`);
   await expect(alicePage.getByTestId("witness-cards")).toBeVisible();
-  // One card, and it is the identity card every other screen draws: the Mabel
+  // One card, and it is the identity card every other screen draws: the Hearsay
   // ID, the marker saying this node uses it by default, and one row per
   // endpoint that answers for it.
   expect(await cardIds(alicePage, "witness-cards")).toEqual([witnessIdentity]);
@@ -1525,13 +1525,13 @@ test("the handle is set in the UI, with the line DNS needs and the check beside 
   // grammar, not what a person reads (decision 019).
   await expect(
     bobPage.getByTestId("handle-txt-record").locator("[data-value]").first(),
-  ).toHaveAttribute("data-value", `_mabel.bob.example. IN TXT "mabel=${bobId}"`);
+  ).toHaveAttribute("data-value", `_hearsay.bob.example. IN TXT "hearsay=${bobId}"`);
   // Bob advertises no endpoint, so the second line proposal 006 section 6
   // defines has nothing to say and is not drawn.
   expect((await apiGet(BOB_URL, `/api/identities/${bobId}`)).body.identity.endpoints).toEqual([]);
   await expect(bobPage.getByTestId("handle-txt-endpoints-record")).toHaveCount(0);
 
-  // And the check sits in the same action. _mabel.bob.example names carol, so
+  // And the check sits in the same action. _hearsay.bob.example names carol, so
   // the verdict is mismatched, exactly as the forced route reported earlier.
   await bobPage.getByTestId("verification-check").click();
   await expect(bobPage.getByTestId("verification-mark")).toHaveAttribute(
@@ -1539,7 +1539,7 @@ test("the handle is set in the UI, with the line DNS needs and the check beside 
     "mismatched",
   );
   await expect(bobPage.getByTestId("verification-detail")).toHaveText(
-    "the mabel= record at _mabel.bob.example. names another identity",
+    "the hearsay= record at _hearsay.bob.example. names another identity",
   );
   await expect(bobPage.getByTestId("verification-checked-at-ms")).not.toHaveText("never");
 });

@@ -1,9 +1,9 @@
 {
-  "command": "mabel trust list --issuer alice --json",
+  "command": "hearsay trust list --issuer alice --json",
   "cases": [
     {
       "case": "one-revoked-attestation",
-      "command": "mabel trust list --issuer alice --json",
+      "command": "hearsay trust list --issuer alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -24,7 +24,7 @@
     },
     {
       "case": "no-attestations",
-      "command": "mabel trust list --issuer acme --json",
+      "command": "hearsay trust list --issuer acme --json",
       "exit_code": 0,
       "document": {
         "ok": true,

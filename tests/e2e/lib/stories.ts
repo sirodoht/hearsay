@@ -10,7 +10,7 @@ import {
   dcSh,
   docker,
   json,
-  mabel,
+  hearsay,
   mustRun,
   readFileBase64,
   resetTopology,
@@ -70,7 +70,7 @@ export interface MeetState {
   witness: Witness;
   /** The endpoint that answers for the witness, which is what a push dials. */
   witnessId: string;
-  /** The witness's Mabel id, which is what a `WitnessSet` records. */
+  /** The witness's Hearsay id, which is what a `WitnessSet` records. */
   witnessIdentity: string;
   aliceId: string;
   bobId: string;
@@ -140,12 +140,12 @@ export async function story001Steps1to7(
       // Round 6 of proposal 005 made this page three flat sections under three
       // headings: the box that opens an identity, the identities this wallet
       // signs for, and the ones it knows of and does not control. The box takes
-      // a handle and a link as well as a Mabel ID, and its label says so.
+      // a handle and a link as well as a Hearsay ID, and its label says so.
       await expect(page.getByTestId("wallet-search")).toBeVisible();
-      await expect(page.getByTestId("wallet-search")).toContainText("Mabel ID, handle or link");
+      await expect(page.getByTestId("wallet-search")).toContainText("Hearsay ID, handle or link");
       await expect(page.getByTestId("wallet-search-input")).toHaveAttribute(
         "placeholder",
-        "alice.example, or paste a Mabel ID or a link",
+        "alice.example, or paste a Hearsay ID or a link",
       );
       await expect(page.getByTestId("identity-list-empty")).toHaveText(
         "You have no identities yet. Create one below.",
@@ -184,11 +184,11 @@ export async function story001Steps1to7(
   });
 
   await test.step("001 step 5: links exchanged out of band", async () => {
-    // `identity share` builds the link this identity hands over: its Mabel ID
+    // `identity share` builds the link this identity hands over: its Hearsay ID
     // and the endpoints that answer for it. Neither has advertised one yet, so
     // `auto` names the endpoint this home runs on (proposal 006 section 7).
-    const aliceNode = expectExit(mabel("alice", ["node", "id"]), 0).stdout.trim();
-    const bobNode = expectExit(mabel("bob", ["node", "id"]), 0).stdout.trim();
+    const aliceNode = expectExit(hearsay("alice", ["node", "id"]), 0).stdout.trim();
+    const bobNode = expectExit(hearsay("bob", ["node", "id"]), 0).stdout.trim();
     const aliceLink = shareLink("alice", "alice", state.aliceId, aliceNode);
     const bobLink = shareLink("bob", "bob", state.bobId, bobNode);
 
@@ -228,7 +228,7 @@ export async function story001Steps1to7(
 }
 
 /**
- * `mabel identity share`, with the two facts story 001 step 5 reads: the link
+ * `hearsay identity share`, with the two facts story 001 step 5 reads: the link
  * names this identity and the endpoint this home runs on.
  */
 function shareLink(
@@ -238,12 +238,12 @@ function shareLink(
   endpointId: string,
 ): string {
   const document = json(
-    expectExit(mabel(service, ["identity", "share", alias, "--json"]), 0),
+    expectExit(hearsay(service, ["identity", "share", alias, "--json"]), 0),
   );
   expect(document.identity_id).toBe(identityId);
   expect(document.endpoints).toEqual([endpointId]);
   expect(document.endpoints_from).toBe("node");
-  expect(document.link).toBe(`mabel://${identityId}?endpoints=${endpointId}`);
+  expect(document.link).toBe(`hearsay://${identityId}?endpoints=${endpointId}`);
   return document.link;
 }
 
@@ -382,7 +382,7 @@ export async function readNodePage(
 }
 
 /**
- * `mabel identity export`, with the two lines story 002 step 1 quotes.
+ * `hearsay identity export`, with the two lines story 002 step 1 quotes.
  *
  * A link says where to reach an identity; a descriptor carries its inception
  * byte for byte, which is what an invitation embeds (proposal 002 section 8).
@@ -399,7 +399,7 @@ function exportDescriptor(
   identityId: string,
   outPath: string,
 ): void {
-  const result = expectExit(mabel(service, ["identity", "export", alias, "--out", outPath]), 0);
+  const result = expectExit(hearsay(service, ["identity", "export", alias, "--out", outPath]), 0);
   const lines = stdoutLines(result);
   expect(lines[0]).toMatch(
     new RegExp(`^exported ${shown(identityId)} to ${outPath} \\(\\d+ bytes\\)$`),
@@ -424,15 +424,15 @@ export async function story002Steps1to8(
 
   await test.step("002 step 1: the descriptors an invitation embeds", async () => {
     exportDescriptor("bob", "bob", state.bobId, "/tmp/bob.descriptor");
-    carry("mabel-bob", "/tmp/bob.descriptor", "mabel-alice", "/tmp/bob.descriptor");
+    carry("hearsay-bob", "/tmp/bob.descriptor", "hearsay-alice", "/tmp/bob.descriptor");
     exportDescriptor("alice", "alice", state.aliceId, "/tmp/alice.descriptor");
-    carry("mabel-alice", "/tmp/alice.descriptor", "mabel-bob", "/tmp/alice.descriptor");
+    carry("hearsay-alice", "/tmp/alice.descriptor", "hearsay-bob", "/tmp/alice.descriptor");
   });
 
   await test.step("002 step 2: alice founds the shared ledger", async () => {
     await alicePage.goto(`${ALICE_URL}/wallet`);
     const org = await createIdentity(alicePage, {
-      alias: "mabel-demo-co",
+      alias: "hearsay-demo-co",
       kind: "organization",
       founder: state.aliceId,
     });
@@ -472,11 +472,11 @@ export async function story002Steps1to8(
 
   await test.step("002 step 4: alice invites bob as a controller", async () => {
     const invite = expectExit(
-      mabel("alice", [
+      hearsay("alice", [
         "membership",
         "invite",
         "--ledger",
-        "mabel-demo-co",
+        "hearsay-demo-co",
         "--by",
         "alice",
         "--invitee",
@@ -497,7 +497,7 @@ export async function story002Steps1to8(
 
   let acceptanceBase64 = "";
   await test.step("002 steps 5 and 6: the bundle travels and bob signs", async () => {
-    const bundle = readFileBase64("mabel-alice", "/tmp/invitation.bundle");
+    const bundle = readFileBase64("hearsay-alice", "/tmp/invitation.bundle");
     expect(bundle.length).toBeGreaterThan(0);
 
     const surface = await apiPost(
@@ -522,13 +522,13 @@ export async function story002Steps1to8(
   });
 
   await test.step("002 step 7: a controller admits the acceptance", async () => {
-    writeFileBase64("mabel-alice", "/tmp/acceptance.file", acceptanceBase64);
+    writeFileBase64("hearsay-alice", "/tmp/acceptance.file", acceptanceBase64);
     const admit = expectExit(
-      mabel("alice", [
+      hearsay("alice", [
         "membership",
         "admit",
         "--ledger",
-        "mabel-demo-co",
+        "hearsay-demo-co",
         "--by",
         "alice",
         "/tmp/acceptance.file",
@@ -541,11 +541,11 @@ export async function story002Steps1to8(
   });
 
   await test.step("002 step 8: the membership state reads back", async () => {
-    const list = expectExit(mabel("alice", ["membership", "list", "--ledger", "mabel-demo-co"]), 0);
+    const list = expectExit(hearsay("alice", ["membership", "list", "--ledger", "hearsay-demo-co"]), 0);
     const lines = stdoutLines(list).map((line) => line.trim());
     expect(lines[0]).toBe(`${shown(state.orgId)}: 2 principals, 0 open invitations up to seq 2`);
     // The identity carries the prefix and the active key beside it does not:
-    // both are 52 base32 characters, and only one of them is a Mabel ID.
+    // both are 52 base32 characters, and only one of them is a Hearsay ID.
     expect(
       lines.some((line) =>
         new RegExp(`^controller ${shown(state.aliceId)} \\([a-z2-7]{52}\\) root$`).test(line),
@@ -565,7 +565,7 @@ export async function story002Steps1to8(
     ).toBe(true);
 
     const document = json(
-      expectExit(mabel("alice", ["membership", "list", "--ledger", "mabel-demo-co", "--json"]), 0),
+      expectExit(hearsay("alice", ["membership", "list", "--ledger", "hearsay-demo-co", "--json"]), 0),
     );
     expect(document.root).toBe("identity");
     const identities = document.principals.map((principal: any) => principal.identity);
@@ -658,12 +658,12 @@ export async function story004Steps1to7(): Promise<ForkState> {
     // each of them through the endpoint its entrypoint recorded in node.json.
     for (const witness of [state.witnessIdentity, state.witnessTwoIdentity]) {
       expectExit(
-        mabel("alice", ["witness", "add", "--identity", "alice", "--witness", witness]),
+        hearsay("alice", ["witness", "add", "--identity", "alice", "--witness", witness]),
         0,
       );
     }
     const witnesses = json(
-      expectExit(mabel("alice", ["identity", "show", "alice", "--json"]), 0),
+      expectExit(hearsay("alice", ["identity", "show", "alice", "--json"]), 0),
     ).witnesses;
     expect([...witnesses].sort(compareIds)).toEqual(
       [state.witnessIdentity, state.witnessTwoIdentity].sort(compareIds),
@@ -671,7 +671,7 @@ export async function story004Steps1to7(): Promise<ForkState> {
     expectExit(
       dcSh(
         "alice",
-        'mabel sync push --identity alice --peer "$(cat /shared/witness.ticket)" --peer "$(cat /shared/witness-two.ticket)"',
+        'hearsay sync push --identity alice --peer "$(cat /shared/witness.ticket)" --peer "$(cat /shared/witness-two.ticket)"',
       ),
       0,
     );
@@ -684,7 +684,7 @@ export async function story004Steps1to7(): Promise<ForkState> {
   await test.step("004 step 5: both machines append at the same sequence", async () => {
     const kept = json(
       expectExit(
-        mabel("alice", [
+        hearsay("alice", [
           "trust",
           "add",
           "--issuer",
@@ -701,8 +701,8 @@ export async function story004Steps1to7(): Promise<ForkState> {
       expectExit(
         docker([
           "exec",
-          "mabel-alice-two",
-          "mabel",
+          "hearsay-alice-two",
+          "hearsay",
           "trust",
           "add",
           "--issuer",
@@ -726,7 +726,7 @@ export async function story004Steps1to7(): Promise<ForkState> {
     const first = expectExit(
       dcSh(
         "alice",
-        `mabel sync push --identity alice --to ${state.witnessId} --peer "$(cat /shared/witness.ticket)"`,
+        `hearsay sync push --identity alice --to ${state.witnessId} --peer "$(cat /shared/witness.ticket)"`,
       ),
       0,
     );
@@ -734,10 +734,10 @@ export async function story004Steps1to7(): Promise<ForkState> {
     const second = expectExit(
       docker([
         "exec",
-        "mabel-alice-two",
+        "hearsay-alice-two",
         "sh",
         "-c",
-        `mabel sync push --identity alice --to ${state.witnessTwoId} --peer "$(cat /shared/witness-two.ticket)"`,
+        `hearsay sync push --identity alice --to ${state.witnessTwoId} --peer "$(cat /shared/witness-two.ticket)"`,
       ]),
       0,
     );
@@ -748,10 +748,10 @@ export async function story004Steps1to7(): Promise<ForkState> {
     const pushed = expectExit(
       docker([
         "exec",
-        "mabel-alice-two",
+        "hearsay-alice-two",
         "sh",
         "-c",
-        `mabel sync push --identity alice --to ${state.witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
+        `hearsay sync push --identity alice --to ${state.witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
       ]),
       30,
     );
@@ -768,14 +768,14 @@ export async function story004Steps1to7(): Promise<ForkState> {
   return state;
 }
 
-/** `mabel identity create` in one container, returning the new identity id. */
+/** `hearsay identity create` in one container, returning the new identity id. */
 export function createIdentityCli(
   service: string,
   alias: string,
   extra: string[] = ["--kind", "person"],
 ): string {
   const result = expectExit(
-    mabel(service, ["identity", "create", "--alias", alias, ...extra, "--json"]),
+    hearsay(service, ["identity", "create", "--alias", alias, ...extra, "--json"]),
     0,
   );
   return json(result).identity_id;
@@ -783,23 +783,23 @@ export function createIdentityCli(
 
 /**
  * Story 004 step 4 and story 006 step 3: alice's home copied to a second
- * machine without node.json and node.key, served on 9084. `docker run -d`
+ * machine without node.json and node.key, served on 9184. `docker run -d`
  * returns before the home is prepared, so the API answering is the signal.
  */
 export async function startAliceTwo(): Promise<void> {
-  mustRun("docker", ["volume", "create", "mabel-alice-second"]);
+  mustRun("docker", ["volume", "create", "hearsay-alice-second"]);
   mustRun("docker", [
     "run",
     "--rm",
     "--user",
     "0",
     "--volumes-from",
-    "mabel-alice",
+    "hearsay-alice",
     "--volume",
-    "mabel-alice-second:/copy",
+    "hearsay-alice-second:/copy",
     "--entrypoint",
     "sh",
-    "mabel:dev",
+    "hearsay:dev",
     "-c",
     "cp -a /data/. /copy/ && rm -f /copy/node.json /copy/node.key",
   ]);
@@ -807,31 +807,31 @@ export async function startAliceTwo(): Promise<void> {
     "run",
     "-d",
     "--name",
-    "mabel-alice-two",
+    "hearsay-alice-two",
     "--network",
-    "mabel_mabel",
+    "hearsay_hearsay",
     "--volume",
-    "mabel-alice-second:/data",
+    "hearsay-alice-second:/data",
     "--volume",
-    "mabel_witness-ticket:/shared:ro",
+    "hearsay_witness-ticket:/shared:ro",
     "--env",
-    "MABEL_RELAY=disabled",
+    "HEARSAY_RELAY=disabled",
     "--env",
-    "MABEL_HTTP_BIND=0.0.0.0:9084",
+    "HEARSAY_HTTP_BIND=0.0.0.0:9184",
     "--env",
-    "MABEL_IROH_PORT=9074",
+    "HEARSAY_IROH_PORT=9174",
     "--publish",
-    "9084:9084",
-    "mabel:dev",
+    "9184:9184",
+    "hearsay:dev",
     // One command serves every home (proposal 006 section 8). The two hidden
     // aliases exist so an old command line still runs; nothing here uses one.
     "serve",
     "--http",
-    "0.0.0.0:9084",
+    "0.0.0.0:9184",
     "--iroh-port",
-    "9074",
+    "9174",
   ]);
-  await waitForNode("http://127.0.0.1:9084");
+  await waitForNode("http://127.0.0.1:9184");
 }
 
 export { COMPOSE_FILE };

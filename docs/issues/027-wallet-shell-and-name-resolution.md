@@ -23,7 +23,7 @@ section 4.
 - `ui/src/components/Identifier.tsx` gains the name slot it has no equivalent
   of today, and the resolved-name path goes through it.
 - Developer mode: a header-menu toggle, default off, persisted under
-  `mabel.developer_mode`, revealing head event ids, witness endpoint ids,
+  `hearsay.developer_mode`, revealing head event ids, witness endpoint ids,
   principal keys, sync freshness, fork and crawl provenance, and the raw
   response document. Nothing is removed from the product.
 - Consent panels of section 4, shown before the first hostname publication and

@@ -37,7 +37,7 @@ same three nav entries (proposal 006 section 8).
   confirms it. `binding`, `verified`, `hinted` and `endpoints` never appear in UI
   copy.
 - `action-share` shows the link with a copy control, the same string as a QR
-  square, and a `.mabel` file download, and says what handing it over discloses:
+  square, and a `.hearsay` file download, and says what handing it over discloses:
   the identity id, the machines that answer for it, and this home's address to
   whoever uses it.
 - `action-endpoints` asks for consent once per home through the panel
@@ -45,7 +45,7 @@ same three nav entries (proposal 006 section 8).
   the machine id stays readable forever, anyone who reads it can dial that
   machine, and once this home answers at a published address anyone who dials it
   can list the identities it signs for and the ledgers it keeps.
-- `wallet-search` is relabelled `Mabel ID, handle or link`. Pasting a link
+- `wallet-search` is relabelled `Hearsay ID, handle or link`. Pasting a link
   navigates to the identity page and passes its machines to the fetch as caller
   hints; before the fetch runs the page states what using the link does. Pasting
   a bare id navigates with no hints. The browser never parses a link itself: it
@@ -68,5 +68,5 @@ same three nav entries (proposal 006 section 8).
 - [ ] tests: screenshot verification at the three widths ticket 022 uses, for
       `/witnesses`, the witness identity page and the share panel.
 - [ ] tests: push path unbroken. This ticket changes no admission or resolution
-      rule; the cargo suites and `crates/mabel-cli/tests/sync.rs` pass
+      rule; the cargo suites and `crates/hearsay-cli/tests/sync.rs` pass
       unmodified, and the UI suite and `cargo fmt` and `clippy` are green.

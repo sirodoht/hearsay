@@ -645,7 +645,7 @@ export interface RevokeTrustResponse {
   event: LedgerEvent;
 }
 
-/** RejectCode from proto/mabel/v0/sync.proto, rendered as its enum name. */
+/** RejectCode from proto/hearsay/v0/sync.proto, rendered as its enum name. */
 export type RejectCode =
   | "MALFORMED"
   | "TOO_LARGE"
@@ -750,8 +750,8 @@ export interface WitnessHoldingsResponse {
 }
 
 /**
- * What one TXT lookup of _mabel.<hostname>. answered. resolved carries the id;
- * no_record means the name holds no mabel record; mismatched_records means
+ * What one TXT lookup of _hearsay.<hostname>. answered. resolved carries the id;
+ * no_record means the name holds no hearsay record; mismatched_records means
  * records exist and none parses; unreachable means the resolver did not answer.
  */
 export type ResolveStatus = "resolved" | "no_record" | "mismatched_records" | "unreachable";
@@ -763,7 +763,7 @@ export type ResolveInputKind = "identity" | "hostname" | "link";
  * GET /api/resolve?input=. Never cached: this is navigation, not verification.
  *
  * status is null on the two kinds that query nothing, an id and a link;
- * endpoints holds the machines a link hinted at, or the mabel-endpoints=
+ * endpoints holds the machines a link hinted at, or the hearsay-endpoints=
  * records at the label a hostname resolved to.
  */
 export interface ResolveResponse {

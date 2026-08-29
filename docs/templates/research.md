@@ -10,5 +10,5 @@ behaviors). No recommendations mixed into findings.
 
 ## Recommendations
 
-What the findings imply for mabel, clearly separated so a later reader can
+What the findings imply for hearsay, clearly separated so a later reader can
 re-derive them if the facts change.

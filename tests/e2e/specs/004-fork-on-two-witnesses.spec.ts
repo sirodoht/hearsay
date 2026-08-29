@@ -44,7 +44,7 @@ test("step 5: the same prev on both machines, and both branches verify", async (
   expect(first.body.events[0].event_id).toBe(state.keptEvent);
   expect(second.body.events[0].event_id).toBe(state.conflictingEvent);
 
-  // The story verifies each machine's own copy with `mabel verify ledger
+  // The story verifies each machine's own copy with `hearsay verify ledger
   // alice --json`. That command reads from a source over the network, and a
   // CLI process holds no address for one, so each branch is verified where it
   // landed: witness one holds the kept branch, witness two the conflicting one.
@@ -52,7 +52,7 @@ test("step 5: the same prev on both machines, and both branches verify", async (
     expectExit(
       dcSh(
         "alice",
-        `mabel verify ledger alice --from ${state.witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
+        `hearsay verify ledger alice --from ${state.witnessId} --peer "$(cat /shared/witness.ticket)" --json`,
       ),
       0,
     ),
@@ -64,10 +64,10 @@ test("step 5: the same prev on both machines, and both branches verify", async (
     expectExit(
       docker([
         "exec",
-        "mabel-alice-two",
+        "hearsay-alice-two",
         "sh",
         "-c",
-        `mabel verify ledger alice --from ${state.witnessTwoId} --peer "$(cat /shared/witness-two.ticket)" --json`,
+        `hearsay verify ledger alice --from ${state.witnessTwoId} --peer "$(cat /shared/witness-two.ticket)" --json`,
       ]),
       0,
     ),
@@ -115,8 +115,8 @@ test("step 8: the fork record, on the route that reports it", async () => {
   // second machine.
   const secondMachineEndpoint = mustRun("docker", [
     "exec",
-    "mabel-alice-two",
-    "mabel",
+    "hearsay-alice-two",
+    "hearsay",
     "node",
     "id",
   ]).stdout.trim();

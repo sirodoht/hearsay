@@ -25,7 +25,7 @@ Ledger and API:
   fields at once. Fold, scanner rule, golden and rejection vectors,
   and every profile and identity fixture follow.
 - Identity creation takes an optional public name and email. CLI:
-  `mabel identity create --name <display name> --email <email>`; the
+  `hearsay identity create --name <display name> --email <email>`; the
   create route accepts `display_name` and `email`. When either is
   given the node appends one `ProfileUpdate` at seq 1 immediately
   after the inception, so a new identity's first two events are who it

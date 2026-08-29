@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { COPY_BUTTON } from "@/components/ui/icon-button";
 import { COPY_FAILED, copyText } from "@/lib/clipboard";
-import { MABEL_PREFIX } from "@/lib/link";
+import { HEARSAY_PREFIX } from "@/lib/link";
 import { cn } from "@/lib/utils";
 
 /** Characters kept visible at each end of a truncated identifier. */
@@ -129,16 +129,16 @@ interface IdentifierProps {
   linkTestId?: string;
   /** Makes the routed value cover its positioned ancestor: a card's click target. */
   stretch?: boolean;
-  /** What the copy button says it copies: "Copy Mabel ID", "Copy Iroh ID". */
+  /** What the copy button says it copies: "Copy Hearsay ID", "Copy Iroh ID". */
   copyLabel?: string;
   /**
-   * Shows the value as `mabel://<id>`, which is how a Mabel identity id is put
+   * Shows the value as `hearsay://<id>`, which is how a Hearsay identity id is put
    * in front of a person (decision 019). The prefix is display only: the copy
    * button takes the prefixed string, and `data-value` keeps the bare id that
    * an API path is built from. An Iroh endpoint id names a machine and never
    * sets this.
    */
-  mabel?: boolean;
+  hearsay?: boolean;
   className?: string;
 }
 
@@ -163,7 +163,7 @@ export function Identifier({
   linkTestId,
   stretch = false,
   copyLabel = COPY_LABEL,
-  mabel = false,
+  hearsay = false,
   className,
 }: IdentifierProps) {
   const [expanded, setExpanded] = useState(false);
@@ -173,9 +173,9 @@ export function Identifier({
   }
 
   // The prefix is not part of the id, so the id alone is split: were the whole
-  // shown string split, the eight characters a reader keeps would be `mabel://`
+  // shown string split, the eight characters a reader keeps would be `hearsay://`
   // and none of the id under it.
-  const prefix = mabel ? MABEL_PREFIX : "";
+  const prefix = hearsay ? HEARSAY_PREFIX : "";
   const shown = `${prefix}${value}`;
   const parts = splitIdentifier(value);
   const whole = full || (expanded && !plain) || parts.middle === "";

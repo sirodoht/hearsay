@@ -8,7 +8,7 @@
   "cases": [
     {
       "case": "usage",
-      "command": "mabel trust add --issuer alice --json",
+      "command": "hearsay trust add --issuer alice --json",
       "exit_code": 2,
       "document": {
         "ok": false,
@@ -27,7 +27,7 @@
       "document": {
         "ok": false,
         "code": 2,
-        "message": "this home holds no key that may append to mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
+        "message": "this home holds no key that may append to hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
         "details": {
           "reason": "no_local_signer",
           "identity": "sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq"
@@ -36,12 +36,12 @@
     },
     {
       "case": "unresolvable-witness",
-      "command": "mabel witness set-default --witness jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay witness set-default --witness jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 2,
       "document": {
         "ok": false,
         "code": 2,
-        "message": "no endpoint is known for the witness mabel://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq: pass --endpoints, or fetch its ledger first",
+        "message": "no endpoint is known for the witness hearsay://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq: pass --endpoints, or fetch its ledger first",
         "details": {
           "reason": "unresolvable_witness",
           "witness": "jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq",
@@ -65,7 +65,7 @@
     },
     {
       "case": "conflicting-source",
-      "command": "mabel sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --from-witness jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay sync fetch sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --from zbj22dym2k3btlvjftxmj7kwujgwjgovqthhsjl6ixh5qe43mctq --from-witness jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 2,
       "document": {
         "ok": false,
@@ -78,16 +78,16 @@
       }
     },
     {
-      "case": "invalid-mabel-link",
-      "command": "mabel sync fetch mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f --json",
+      "case": "invalid-hearsay-link",
+      "command": "hearsay sync fetch hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f --json",
       "exit_code": 2,
       "document": {
         "ok": false,
         "code": 2,
-        "message": "mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f is not a mabel link: it holds percent-encoding",
+        "message": "hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f is not a hearsay link: it holds percent-encoding",
         "details": {
-          "reason": "invalid_mabel_link",
-          "input": "mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f",
+          "reason": "invalid_hearsay_link",
+          "input": "hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq%2f",
           "detail": "it holds percent-encoding"
         }
       }
@@ -108,7 +108,7 @@
     },
     {
       "case": "schema",
-      "command": "mabel org accept ./acme.invite --as bob --out ./acme.acceptance --json",
+      "command": "hearsay org accept ./acme.invite --as bob --out ./acme.acceptance --json",
       "exit_code": 10,
       "document": {
         "ok": false,
@@ -124,7 +124,7 @@
     },
     {
       "case": "ledger",
-      "command": "mabel verify ledger sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --json",
+      "command": "hearsay verify ledger sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --json",
       "exit_code": 20,
       "document": {
         "ok": false,
@@ -146,12 +146,12 @@
     },
     {
       "case": "policy",
-      "command": "mabel trust add --issuer alice --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay trust add --issuer alice --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 20,
       "document": {
         "ok": false,
         "code": 20,
-        "message": "Policy error: an unrevoked attestation for mabel://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq already exists at seq 2",
+        "message": "Policy error: an unrevoked attestation for hearsay://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq already exists at seq 2",
         "details": {
           "reason": "duplicate_unrevoked_attestation",
           "ledger_id": "sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
@@ -163,12 +163,12 @@
     },
     {
       "case": "network",
-      "command": "mabel verify trust --issuer sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay verify trust --issuer sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 30,
       "document": {
         "ok": false,
         "code": 30,
-        "message": "Network error: no source answered for mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
+        "message": "Network error: no source answered for hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
         "details": {
           "reason": "no_source_available",
           "ledger_id": "sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
@@ -181,7 +181,7 @@
     },
     {
       "case": "state",
-      "command": "mabel trust add --issuer acme --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay trust add --issuer acme --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 50,
       "document": {
         "ok": false,
@@ -198,12 +198,12 @@
     },
     {
       "case": "replay",
-      "command": "mabel org admit --org 2okqwhextnpkpmydrgrkk563vbehcklffwfzidxlh5dslawjmn6a --by alice ./acme.acceptance --json",
+      "command": "hearsay org admit --org 2okqwhextnpkpmydrgrkk563vbehcklffwfzidxlh5dslawjmn6a --by alice ./acme.acceptance --json",
       "exit_code": 50,
       "document": {
         "ok": false,
         "code": 50,
-        "message": "Replay error: this acceptance was already admitted at seq 2 of mabel://2okqwhextnpkpmydrgrkk563vbehcklffwfzidxlh5dslawjmn6a",
+        "message": "Replay error: this acceptance was already admitted at seq 2 of hearsay://2okqwhextnpkpmydrgrkk563vbehcklffwfzidxlh5dslawjmn6a",
         "details": {
           "reason": "acceptance_already_used",
           "ledger_id": "2okqwhextnpkpmydrgrkk563vbehcklffwfzidxlh5dslawjmn6a",
@@ -215,7 +215,7 @@
     },
     {
       "case": "insecure-permissions",
-      "command": "mabel trust add --issuer alice --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
+      "command": "hearsay trust add --issuer alice --subject jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq --json",
       "exit_code": 60,
       "document": {
         "ok": false,
@@ -231,7 +231,7 @@
     },
     {
       "case": "unsupported",
-      "command": "mabel verify ledger sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --json",
+      "command": "hearsay verify ledger sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq --json",
       "exit_code": 70,
       "document": {
         "ok": false,

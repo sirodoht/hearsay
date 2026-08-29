@@ -3,10 +3,10 @@ import { Identifier } from "@/components/Identifier";
 import { type Machine } from "@/components/identity";
 import { QrSquare } from "@/components/QrSquare";
 import {
-  mabelId,
-  mabelLink,
-  mabelLinkFile,
-  mabelLinkFileName,
+  hearsayId,
+  hearsayLink,
+  hearsayLinkFile,
+  hearsayLinkFileName,
   MAX_LINK_MACHINES,
 } from "@/lib/link";
 
@@ -15,7 +15,7 @@ import {
  * (proposal 006 section 7). Three facts, no hedging.
  */
 export const SHARE_DISCLOSURE = [
-  "The link carries this identity's Mabel ID, which anyone holding it can read.",
+  "The link carries this identity's Hearsay ID, which anyone holding it can read.",
   "It carries the endpoints that answer for this identity, so whoever has it can dial them directly.",
   "Whoever uses it asks those endpoints for this record, which tells them this home's network address.",
 ];
@@ -35,15 +35,15 @@ export function SharePanel({
   machines: Machine[];
 }) {
   const carried = machines.slice(0, MAX_LINK_MACHINES).map((machine) => machine.endpointId);
-  const link = mabelLink(identity.identity_id, carried);
-  const file = `data:text/plain;charset=utf-8,${encodeURIComponent(mabelLinkFile(link))}`;
+  const link = hearsayLink(identity.identity_id, carried);
+  const file = `data:text/plain;charset=utf-8,${encodeURIComponent(hearsayLinkFile(link))}`;
 
   return (
     <div data-testid="share-panel" className="space-y-3">
       <Identifier value={link} full copyLabel="Copy the link" className="text-xs" />
       <p data-testid="share-machine-count" className="text-xs text-muted-foreground">
         {carried.length === 0
-          ? "No endpoint answers for this identity yet, so the link carries the Mabel ID alone."
+          ? "No endpoint answers for this identity yet, so the link carries the Hearsay ID alone."
           : machines.length > carried.length
             ? `The link names the first ${carried.length} of the ${machines.length} endpoints that answer for this identity, which is as many as a link holds.`
             : `The link names ${carried.length} ${carried.length === 1 ? "endpoint" : "endpoints"}.`}
@@ -51,11 +51,11 @@ export function SharePanel({
       <QrSquare
         value={link}
         testId="share-qr"
-        label={`A square holding the link to ${mabelId(identity.identity_id)}`}
+        label={`A square holding the link to ${hearsayId(identity.identity_id)}`}
       />
       <a
         href={file}
-        download={mabelLinkFileName(identity.identity_id)}
+        download={hearsayLinkFileName(identity.identity_id)}
         data-testid="share-download"
         className="inline-flex min-h-9 items-center text-sm underline"
       >

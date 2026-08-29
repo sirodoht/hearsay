@@ -1,9 +1,9 @@
 {
-  "command": "mabel identity export bob --out bob.descriptor --json",
+  "command": "hearsay identity export bob --out bob.descriptor --json",
   "cases": [
     {
       "case": "raw-rooted-descriptor",
-      "command": "mabel identity export bob --out bob.descriptor --json",
+      "command": "hearsay identity export bob --out bob.descriptor --json",
       "exit_code": 0,
       "document": {
         "ok": true,

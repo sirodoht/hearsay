@@ -104,7 +104,7 @@ export function ActionsSection({
         <Action
           testId="action-trust"
           title="Say you trust someone"
-          description="Their Mabel ID goes on this identity's public record."
+          description="Their Hearsay ID goes on this identity's public record."
         >
           <TrustAddForm actions={trust} />
         </Action>

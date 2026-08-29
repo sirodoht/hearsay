@@ -4,7 +4,7 @@
   "description": "A SignedEvent whose body claims 4000 bytes and carries 8.",
   "entry": "signed_event",
   "file": "10-truncated.json",
-  "input_hex": "0aa01f12208225a669a21e",
+  "input_hex": "0aa01f122065b11d9fcce8",
   "reason": "SignedEvent ends mid-record",
   "rule": "3.1 truncated input"
 }

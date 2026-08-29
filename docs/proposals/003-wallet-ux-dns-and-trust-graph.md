@@ -56,7 +56,7 @@ of proposal 002 section 5, so a delegate can rename the ledger; recording the
 signing principal on the profile is what keeps that visible.
 
 Decision: **the operation is replacement, not patch, and every surface says
-so.** The CLI is `mabel profile replace --identity <alias|id> --display-name
+so.** The CLI is `hearsay profile replace --identity <alias|id> --display-name
 <name> [--hostname <host>]`, an omitted flag **clears** that field, and the
 command prints a before-and-after diff and asks for confirmation unless `--yes`
 is given. The HTTP body requires both keys and allows either to be null, so no
@@ -101,8 +101,8 @@ for this node's own identities (proposal 001: the alias is never signed).
 
 ### 2. DNS verification
 
-Record shape: a TXT record at `_mabel.<hostname>` whose value is
-`mabel=<identity id>`, the id in the same lowercase base32 the rest of the
+Record shape: a TXT record at `_hearsay.<hostname>` whose value is
+`hearsay=<identity id>`, the id in the same lowercase base32 the rest of the
 system displays. One hostname can back several identities, a person and an
 organization on the same domain.
 
@@ -116,18 +116,18 @@ witnesses should not emit. The witness UI shows a claimed hostname as claimed.
 
 Decision: **query construction and matching are normative.**
 
-- The query name is built absolute, `_mabel.<hostname>.` with the root label
+- The query name is built absolute, `_hearsay.<hostname>.` with the root label
   appended, and the resolver's search list is disabled, so no local suffix can
   be appended to a claim.
-- `hostname` is at most 246 bytes (253 minus `_mabel.`), ASCII only, one to 63
+- `hostname` is at most 246 bytes (253 minus `_hearsay.`), ASCII only, one to 63
   bytes per label, each label starting and ending alphanumeric with interior
   characters from `[a-z0-9-]`, at least one dot, no trailing dot, no uppercase.
 - Within one TXT resource record, character-strings are concatenated with no
   separator; strings are never concatenated across records.
-- A record matches when its concatenated value begins with `mabel=`, the prefix
+- A record matches when its concatenated value begins with `hearsay=`, the prefix
   compared case-insensitively, and the remainder parses under the existing
   case-insensitive id codec to this identity id.
-- No `mabel=` record at the label is `unverified`. One or more `mabel=` records
+- No `hearsay=` record at the label is `unverified`. One or more `hearsay=` records
   that do not carry this id is `mismatched`.
 - CNAME is followed to at most four links; a loop, a longer chain, a timeout or
   any resolver error is `unreachable`.
@@ -227,13 +227,13 @@ is `{best_effort: true, entries: [...]}`, and they report who in this crawl
 trusts an identity, never who trusts them.
 
 Staleness: a node is stale 24 hours after its `fetched_at_ms`, the graph 24
-hours after `last_sync_ms`. Synchronizing is manual: `mabel graph sync` on the
+hours after `last_sync_ms`. Synchronizing is manual: `hearsay graph sync` on the
 CLI, `POST /api/graph/sync` on the API and one button in the wallet header, each
 returning counts, `truncated` and `truncated_by`.
 
 Lookup answers "how do I know this identity" **relative to one root**:
 `GET /api/lookup/:identity_id?from=<identity_id>`, defaulting to the identity
-currently selected in the wallet, and `mabel lookup <id> --from <alias|id>` on
+currently selected in the wallet, and `hearsay lookup <id> --from <alias|id>` on
 the CLI. It returns the shortest path length in edges from that root, up to
 three shortest paths rendered as hops, the target's outgoing trust list, and the
 best-effort reverse list. Every response carries `graph_stale`,
@@ -270,7 +270,7 @@ The wallet route becomes an address book (decision 014). Top to bottom:
   replace profile, edit contact, invite, accept, admit, remove, add a witness,
   push to witnesses, verify a claim, synchronize the graph.
 - **Developer mode**, a toggle in the header menu, default off, persisted in
-  `localStorage` under `mabel.developer_mode`. On, it reveals what the current
+  `localStorage` under `hearsay.developer_mode`. On, it reveals what the current
   screens show by default: head event ids, witness endpoint ids, principal keys,
   sync freshness, fork and crawl provenance, and the raw response document.
   Nothing is removed from the product, only moved behind the toggle.
@@ -330,8 +330,8 @@ New fixtures: `wallet-post-identity-profile.json`,
 `wallet-get-graph.json` and `wallet-post-graph-sync.json`, plus edits to
 `wallet-get-identity.json` and `wallet-get-identities.json`. CLI fixtures
 `profile-replace.json`, `contact-set.json`, `graph-sync.json` and `lookup.json`
-cover `mabel profile replace`, `mabel contact set`, `mabel graph sync` and
-`mabel lookup <id> --from <alias|id>`. A lookup for an identity absent from the
+cover `hearsay profile replace`, `hearsay contact set`, `hearsay graph sync` and
+`hearsay lookup <id> --from <alias|id>`. A lookup for an identity absent from the
 graph is a 200 with `degrees: null` and an empty path list, not a 404, because
 "not in my crawl" is an answer.
 

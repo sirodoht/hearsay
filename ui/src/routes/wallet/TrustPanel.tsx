@@ -108,7 +108,7 @@ export function TrustAddForm({ actions }: { actions: TrustActions }) {
             data-testid="trust-add-subject"
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
-            placeholder="their Mabel ID"
+            placeholder="their Hearsay ID"
             className="font-mono text-xs"
           />
         </InlineField>
@@ -180,7 +180,7 @@ export function TrustRevokeForm({
               setMissing(false);
               setSubject(event.target.value);
             }}
-            placeholder="their Mabel ID"
+            placeholder="their Hearsay ID"
             className="font-mono text-xs"
           />
         </InlineField>

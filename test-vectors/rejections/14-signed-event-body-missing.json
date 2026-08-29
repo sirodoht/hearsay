@@ -4,7 +4,7 @@
   "description": "A SignedEvent carrying only a signature.",
   "entry": "signed_event",
   "file": "14-signed-event-body-missing.json",
-  "input_hex": "12402f9602fdc97a68204e39a5136d3ebc5430a3e85131f048a1cff6406bb0df4ea958cf131372a115bffe4fa3db11dfe9c8322f7cb7caf57e9ae0eed58cd43d060f",
+  "input_hex": "1240d025d1e8e15b5481d47835294ae6217db86e423f599afa3299fd9e5ab74b30f0ed422f9e1b22c7d34ecfb83100ce68f53aadc50c5b5fa3cf29b7208f5b03e504",
   "reason": "SignedEvent.body is required",
   "rule": "3.4 SignedEvent.body is required"
 }

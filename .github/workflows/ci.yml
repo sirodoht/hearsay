@@ -52,7 +52,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-ci-
 
-      # protoc comes from protoc-bin-vendored in mabel-proto's build.rs, so no
+      # protoc comes from protoc-bin-vendored in hearsay-proto's build.rs, so no
       # system protoc is installed here.
       - run: cargo fmt --check
 

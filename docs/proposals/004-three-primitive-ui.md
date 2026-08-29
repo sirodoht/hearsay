@@ -73,7 +73,7 @@ New routes, wallet side, all loopback like the rest:
   more}`, plus `endpoint_id`. Unreachable answers 502 with reason
   `witness_unreachable`.
 - `GET /api/resolve/<hostname>`: one TXT lookup of
-  `_mabel.<hostname>.` through the ticket 024 resolver seam. Answer
+  `_hearsay.<hostname>.` through the ticket 024 resolver seam. Answer
   `{ok, hostname, identity_id | null, status}` with status one of
   `resolved`, `no_record`, `mismatched_records` (records exist, none
   parse), `unreachable`. Never cached; this is navigation, not

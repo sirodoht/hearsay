@@ -1,9 +1,9 @@
 {
-  "command": "mabel identity show alice --json",
+  "command": "hearsay identity show alice --json",
   "cases": [
     {
       "case": "raw-rooted",
-      "command": "mabel identity show alice --json",
+      "command": "hearsay identity show alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -64,7 +64,7 @@
           "checked_at_ms": 1700000790000,
           "last_verified_at_ms": 1700000790000,
           "stale": false,
-          "detail": "_mabel.alice.example. answers mabel=sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
+          "detail": "_hearsay.alice.example. answers hearsay=sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",
           "unreachable": null
         },
         "contact": null,
@@ -74,7 +74,7 @@
     },
     {
       "case": "identity-rooted",
-      "command": "mabel identity show acme --json",
+      "command": "hearsay identity show acme --json",
       "exit_code": 0,
       "document": {
         "ok": true,

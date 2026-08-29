@@ -1,9 +1,9 @@
 {
-  "command": "mabel membership accept alice.invitation --as alice --out alice.acceptance --yes --json",
+  "command": "hearsay membership accept alice.invitation --as alice --out alice.acceptance --yes --json",
   "cases": [
     {
       "case": "controller-on-a-raw-root",
-      "command": "mabel membership accept alice.invitation --as alice --out alice.acceptance --yes --json",
+      "command": "hearsay membership accept alice.invitation --as alice --out alice.acceptance --yes --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -23,7 +23,7 @@
         "invitee_key": "2bflemtufo2kwoqtnc6umfpe43icesvxdiawxl4fecrtfslxq43q",
         "role": "controller",
         "controller_on_raw_root": true,
-        "warning": "accepting a controller role on a raw-rooted ledger means signing as mabel://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq: every event you append to it is that identity's own event",
+        "warning": "accepting a controller role on a raw-rooted ledger means signing as hearsay://jwq7i3ex2my7stypeluecykconcej4ypwqmbisvxnbuhtus7jklq: every event you append to it is that identity's own event",
         "path": "alice.acceptance",
         "bytes": 205
       }

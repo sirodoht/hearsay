@@ -24,7 +24,7 @@ import { KeyValue, KeyValueTable } from "@/components/KeyValue";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { asApiError } from "@/hooks/useResource";
-import { mabelId } from "@/lib/link";
+import { hearsayId } from "@/lib/link";
 
 /**
  * Bringing other people onto one identity: you invite them with a file, they
@@ -64,7 +64,7 @@ function SignerSelect({
             from reads as the link it is (decision 019). */}
         {controllers.map((principal) => (
           <option key={principal.identity} value={principal.identity}>
-            {mabelId(principal.identity)}
+            {hearsayId(principal.identity)}
           </option>
         ))}
       </select>
@@ -484,7 +484,7 @@ export function RemoveForm({
             <option value="">choose someone, or an invitation they never accepted</option>
             {[...new Set(removable)].map((identityId) => (
               <option key={identityId} value={identityId}>
-                {mabelId(identityId)}
+                {hearsayId(identityId)}
               </option>
             ))}
           </select>

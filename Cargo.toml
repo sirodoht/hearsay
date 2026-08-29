@@ -1,24 +1,24 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/mabel-proto",
-    "crates/mabel-core",
-    "crates/mabel-net",
-    "crates/mabel-node",
-    "crates/mabel-cli",
+    "crates/hearsay-proto",
+    "crates/hearsay-core",
+    "crates/hearsay-net",
+    "crates/hearsay-node",
+    "crates/hearsay-cli",
 ]
 
 [workspace.package]
-version = "0.15.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.91"
 license = "MIT"
 
 [workspace.dependencies]
-mabel-proto = { path = "crates/mabel-proto" }
-mabel-core = { path = "crates/mabel-core" }
-mabel-net = { path = "crates/mabel-net" }
-mabel-node = { path = "crates/mabel-node" }
+hearsay-proto = { path = "crates/hearsay-proto" }
+hearsay-core = { path = "crates/hearsay-core" }
+hearsay-net = { path = "crates/hearsay-net" }
+hearsay-node = { path = "crates/hearsay-node" }
 
 anyhow = "1.0.104"
 axum = "0.8.9"
@@ -31,7 +31,7 @@ iroh-base = { version = "1.0.3", default-features = false, features = ["key"] }
 iroh-tickets = "1.0.0"
 prost = "0.14.4"
 # The two QR encoders of proposal 006 section 7 come from one crate: the
-# built-in unicode renderer draws the square `mabel identity share --qr` prints,
+# built-in unicode renderer draws the square `hearsay identity share --qr` prints,
 # and the `svg` feature draws the one the UI shows. `image` is left off: nothing
 # here writes a raster.
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }

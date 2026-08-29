@@ -13,32 +13,32 @@ because `witness_for` and the tag-19 admission clause land in the same ticket
 
 ## Scope
 
-- `proto/mabel/v0/ledger.proto`: the two messages, `EventBody.payload` variants
+- `proto/hearsay/v0/ledger.proto`: the two messages, `EventBody.payload` variants
   18 and 19, a comment on `WitnessConfig` saying it is readable and never
   written, and the header note that tags 10 to 19 are spent.
-- `crates/mabel-core/src/validate.rs`: `WITNESS_SET` and
+- `crates/hearsay-core/src/validate.rs`: `WITNESS_SET` and
   `ENDPOINT_ADVERTISEMENT` descriptors and the two field-table rows of section
   3, `MAX_ENDPOINTS` of 8, `MAX_WITNESSES` reused for tag 19, no new
   `WireError` codes. `WITNESS_CONFIG` is unchanged.
-- `crates/mabel-core/src/fold.rs`: `state.witnesses()` is removed for the three
+- `crates/hearsay-core/src/fold.rs`: `state.witnesses()` is removed for the three
   accessors of section 3, `witness_identities()`, `witness_endpoints()` and
   `endpoints()`, the first and third carrying the event, seq and signing
   principal, folded independently of each other in any event order.
-- `crates/mabel-core/src/sign.rs`: `build_witness_set` and
+- `crates/hearsay-core/src/sign.rs`: `build_witness_set` and
   `build_endpoint_advertisement`; `build_witness_config` moves behind a
   test-only gate so the tag-11 vectors keep their exact bytes.
-- `crates/mabel-node/src/config.rs`: `witness_for: Vec<IdentityId>`, at most 16,
+- `crates/hearsay-node/src/config.rs`: `witness_for: Vec<IdentityId>`, at most 16,
   no duplicate, empty by default, no local key required (section 4).
-- `crates/mabel-node/src/witness/storage.rs`: admit a push when this home holds
+- `crates/hearsay-node/src/witness/storage.rs`: admit a push when this home holds
   a signing key for the ledger or when the stored or pushed state's
   `witness_identities()` intersects `witness_for`; otherwise `NOT_ADMITTED`.
   The rest of section 4 is ticket 034.
-- `crates/mabel-node/src/api/parse.rs::witnesses` takes identity ids and
+- `crates/hearsay-node/src/api/parse.rs::witnesses` takes identity ids and
   `malformed_endpoint_id` becomes `malformed_identity_id`; `POST
   /api/identities/:identity_id/witnesses` writes tag 19; `POST
   /api/identities/:identity_id/endpoints` is new and refuses a no-op the way the
   profile route does; `api/documents.rs` gains the two `payload_kind` values.
-- `mabel witness add`, `mabel identity endpoints replace --endpoints
+- `hearsay witness add`, `hearsay identity endpoints replace --endpoints
   auto|<endpoint,...>`, and `dev seed` creating a witness identity, advertising
   the seeding node's endpoint on it and naming it in each seeded `WitnessSet`.
 - Not here: `docker/entrypoint.sh` and `docker/smoke.sh` still name a witness by
@@ -59,8 +59,8 @@ because `witness_for` and the tag-19 admission clause land in the same ticket
       ed25519 point.
 - [ ] tests: the fold reports the tag-11 and tag-19 fields independently in
       either event order and records `signing_principal` on tags 18 and 19.
-- [ ] tests: push path unbroken. `crates/mabel-node/tests/witness.rs` pushes a
+- [ ] tests: push path unbroken. `crates/hearsay-node/tests/witness.rs` pushes a
       ledger whose `WitnessSet` names a witness identity to a home whose
       `witness_for` names it, and a home with an empty `witness_for` answers
-      `NOT_ADMITTED`. `crates/mabel-cli/tests/sync.rs`, `cargo fmt`, `clippy`
+      `NOT_ADMITTED`. `crates/hearsay-cli/tests/sync.rs`, `cargo fmt`, `clippy`
       and the workspace suite pass.

@@ -3,7 +3,7 @@
 // import it, so no bundle a user runs contains the key or the reset.
 
 /** The one localStorage key the mock store writes. */
-export const MOCK_STATE_KEY = "mabel.mock.state";
+export const MOCK_STATE_KEY = "hearsay.mock.state";
 
 /**
  * Forgets what the visitor did. The next boot reseeds from the fixtures,

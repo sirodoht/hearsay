@@ -1,23 +1,23 @@
-# The mabel app
+# The hearsay app
 
 A [Tauri](https://tauri.app) v2 app that is a wallet node with the wallet UI in
 front of it, built for macOS and iOS. It is the same node and the same React app
-as `mabel serve` plus a browser, packaged as one process the user can
+as `hearsay serve` plus a browser, packaged as one process the user can
 double click.
 
 ## How the in-process node works
 
 The rust side runs the node inside the app process. On start,
-`app/src-tauri/src/node.rs` calls `mabel_node::NodeRuntime::start`, the same
-entry point `mabel serve` uses, over a node home in the app's data directory.
+`app/src-tauri/src/node.rs` calls `hearsay_node::NodeRuntime::start`, the same
+entry point `hearsay serve` uses, over a node home in the app's data directory.
 That binds the Iroh endpoint, the sync server and the HTTP API, then the app opens its window on `http://127.0.0.1:<port>/wallet` and the
 node serves both the JSON API and the UI bundle from there.
 
 Three consequences worth knowing:
 
 - The HTTP listener always takes an ephemeral port on `127.0.0.1`, so the app
-  never collides with another copy of itself or with a `mabel serve` on
-  the default port 9080.
+  never collides with another copy of itself or with a `hearsay serve` on
+  the default port 9180.
 - The API's loopback rules require `Host` to be `127.0.0.1:<port>` or
   `localhost:<port>`, and require an `Origin` that matches on mutating routes. A
   webview loading `http://127.0.0.1:<port>/wallet` sends both by itself, so the
@@ -26,7 +26,7 @@ Three consequences worth knowing:
   reaches the node over HTTP exactly as it does in a browser, so the page cannot
   reach tauri even though it is loaded in a webview.
 
-The UI comes from the bundle `mabel-node` compiles in from `ui/dist`, so the app
+The UI comes from the bundle `hearsay-node` compiles in from `ui/dist`, so the app
 has no frontend build of its own. `ui/dist` must exist before the app is
 compiled, or the node answers `ui_not_built` on the UI paths. A debug build reads
 `ui/dist` from that path at runtime; a release build embeds it.
@@ -38,19 +38,19 @@ on when the node could not start, and it is what `build.frontendDist` in
 ## Where the node home lives
 
 The app keeps one home under its own data directory, in a `node` subdirectory. It
-does not share the CLI's default `~/.mabel`.
+does not share the CLI's default `~/.hearsay`.
 
 | Platform | Path |
 |---|---|
-| macOS | `~/Library/Application Support/dev.reamde.mabel/node` |
-| iOS | `Library/Application Support/dev.reamde.mabel/node` inside the app's sandbox container |
-| Linux (dev only) | `~/.local/share/dev.reamde.mabel/node` |
+| macOS | `~/Library/Application Support/dev.reamde.hearsay/node` |
+| iOS | `Library/Application Support/dev.reamde.hearsay/node` inside the app's sandbox container |
+| Linux (dev only) | `~/.local/share/dev.reamde.hearsay/node` |
 
 The layout is the node home layout of proposal 001 section 8, so the CLI can read
 and write the same home while the app is closed:
 
 ```sh
-mabel --home ~/Library/Application\ Support/dev.reamde.mabel/node identity list
+hearsay --home ~/Library/Application\ Support/dev.reamde.hearsay/node identity list
 ```
 
 The home is created on first run as a wallet with the n0 relays enabled. A
@@ -92,10 +92,10 @@ embeds it.
 
 | Workflow | Job | When | Artifact |
 |---|---|---|---|
-| [release.yml](../.github/workflows/release.yml) | macOS app | every push to `main`, from the release tag | `mabel-app-<version>-macos.dmg` and `mabel-app-<version>-macos.zip`, attached to the GitHub release |
+| [release.yml](../.github/workflows/release.yml) | macOS app | every push to `main`, from the release tag | `hearsay-app-<version>-macos.dmg` and `hearsay-app-<version>-macos.zip`, attached to the GitHub release |
 | [app.yml](../.github/workflows/app.yml) | Node embedding checks | every push to `main` | none: `cargo fmt --check`, `cargo clippy --no-default-features`, `cargo test --no-default-features` on ubuntu |
-| [app.yml](../.github/workflows/app.yml) | macOS app | `workflow_dispatch` only | `mabel-app-<shortsha>-macos`: the same two files as a workflow artifact |
-| [app.yml](../.github/workflows/app.yml) | iOS simulator app | every push to `main` | `mabel-app-<shortsha>-ios-simulator`: the simulator `.app` as a zip |
+| [app.yml](../.github/workflows/app.yml) | macOS app | `workflow_dispatch` only | `hearsay-app-<shortsha>-macos`: the same two files as a workflow artifact |
+| [app.yml](../.github/workflows/app.yml) | iOS simulator app | every push to `main` | `hearsay-app-<shortsha>-ios-simulator`: the simulator `.app` as a zip |
 
 The release build is the canonical macOS build, so `app.yml` does not build the
 app on a push: a second signed build would cost another 15 minutes of macOS
@@ -123,8 +123,8 @@ release itself, so publishing a build takes no manual step. To publish what a
 dispatched `app.yml` run built instead:
 
 ```sh
-gh run download <run-id> --name mabel-app-<shortsha>-macos
-gh release upload <tag> mabel-app-<version>-macos.dmg
+gh run download <run-id> --name hearsay-app-<shortsha>-macos
+gh release upload <tag> hearsay-app-<version>-macos.dmg
 ```
 
 ## Signing
@@ -133,14 +133,14 @@ Signing is off until the secrets exist. Each workflow reads them, decides in a
 check step whether it has all of them, and either signs or logs a notice naming
 what was missing. The artifact names never change.
 
-The same six secrets also sign the `mabel` CLI binary in the macOS tarball that
+The same six secrets also sign the `hearsay` CLI binary in the macOS tarball that
 `release.yml` publishes. That is a plain `cargo build` with no bundler, so the
 release workflow runs `codesign` and `notarytool` itself rather than through
 tauri, and it staples nothing: a bare executable has nowhere to keep a
 notarization ticket, so Gatekeeper looks that one up over the network. The
 `.dmg` and the `.app` are what carry a ticket with them.
 
-The bundle identifier to register with Apple is `dev.reamde.mabel`. It comes
+The bundle identifier to register with Apple is `dev.reamde.hearsay`. It comes
 from `identifier` in `tauri.conf.json` and must match the App ID on
 developer.apple.com and the app record in App Store Connect exactly.
 
@@ -206,7 +206,7 @@ the two acts cost different things.
 
 | Variable | Set it to `true` to |
 |---|---|
-| `IOS_DISTRIBUTION_READY` | Build a signed App Store archive and upload the `.ipa` as the `mabel-app-<shortsha>-ios-ipa` artifact |
+| `IOS_DISTRIBUTION_READY` | Build a signed App Store archive and upload the `.ipa` as the `hearsay-app-<shortsha>-ios-ipa` artifact |
 | `IOS_TESTFLIGHT_UPLOAD` | Also send that `.ipa` to App Store Connect |
 
 `IOS_DISTRIBUTION_READY` is the switch to leave off until the App ID and the app
@@ -276,7 +276,7 @@ run with secrets present is the first test of:
 - on the CLI side, whether the hand-written keychain import lets `codesign`
   find the identity without prompting, and whether notarytool accepts a zip
   holding one bare executable
-- on the iOS side, whether the Admin key can register `dev.reamde.mabel` and
+- on the iOS side, whether the Admin key can register `dev.reamde.hearsay` and
   issue a distribution certificate, and whether `fastlane pilot` accepts the
   generated key file
 

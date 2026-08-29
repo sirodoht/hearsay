@@ -2,5 +2,5 @@
 //! build links against.
 
 fn main() {
-    mabel_app::run();
+    hearsay_app::run();
 }

@@ -34,7 +34,7 @@ describe("identity create", () => {
     // The screen shows the id with its prefix; the bare id is what a path is
     // built from, and it stays on data-value (decision 019).
     const shown = created.textContent ?? "";
-    expect(shown).toMatch(/^mabel:\/\/[a-z2-7]{52}$/);
+    expect(shown).toMatch(/^hearsay:\/\/[a-z2-7]{52}$/);
     const identityId = created.querySelector("[data-value]")!.getAttribute("data-value")!;
     expect(identityId).toHaveLength(52);
     expect(bodies).toEqual([{ alias: "carol", declared_kind: "organization" }]);

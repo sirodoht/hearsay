@@ -28,7 +28,7 @@ const MINIMUM_BYTES = 256;
  */
 export function precompress(): Plugin {
   return {
-    name: "mabel-precompress",
+    name: "hearsay-precompress",
     apply: "build",
     enforce: "post",
     generateBundle(_options, bundle) {

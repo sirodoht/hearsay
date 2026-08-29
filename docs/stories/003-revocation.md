@@ -11,12 +11,12 @@ read. Alice then attests again, and the same verifier says trusted.
 ## Actors
 
 - alice: wallet node, compose service `alice`, API and UI on
-  `http://127.0.0.1:9081`. The issuer.
+  `http://127.0.0.1:9181`. The issuer.
 - bob: wallet node, compose service `bob`, API and UI on
-  `http://127.0.0.1:9082`. The subject, who signs nothing here.
+  `http://127.0.0.1:9182`. The subject, who signs nothing here.
 - the witness: a node that keeps other people's records, compose service
-  `witness`, API and UI on `http://127.0.0.1:9080`. `witness_identity` is the
-  Mabel id a record names; `witness_id` is the endpoint that answers for it.
+  `witness`, API and UI on `http://127.0.0.1:9180`. `witness_identity` is the
+  Hearsay id a record names; `witness_id` is the endpoint that answers for it.
 - a fresh verifier: one throwaway container per verification, with an empty
   home.
 
@@ -39,7 +39,7 @@ repository root.
 3. Attest bob a second time, before revoking anything. One unrevoked
    attestation per subject is the rule, so this is refused:
    ```sh
-   dc exec -T alice mabel trust add --issuer alice --subject "$bob_id" --json
+   dc exec -T alice hearsay trust add --issuer alice --subject "$bob_id" --json
    ```
    Click `action-trust-summary` to open the action, which starts closed, paste
    `bob_id` into `trust-add-subject` and click `trust-add-submit` for the same
@@ -62,10 +62,10 @@ repository root.
    reads `1`.
 6. A fresh verifier reads the witness's copy:
    ```sh
-   docker run --rm --network mabel_mabel \
-     --volume mabel_witness-ticket:/shared:ro \
-     --env MABEL_WAIT_FOR_TICKET=/shared/witness \
-     mabel:dev verify trust --issuer "$alice_id" --subject "$bob_id" \
+   docker run --rm --network hearsay_hearsay \
+     --volume hearsay_witness-ticket:/shared:ro \
+     --env HEARSAY_WAIT_FOR_TICKET=/shared/witness \
+     hearsay:dev verify trust --issuer "$alice_id" --subject "$bob_id" \
      --from "$witness_id"
    ```
    Run it again with `--json` for the document assertions.
@@ -74,7 +74,7 @@ repository root.
    screen, so the same command runs in her container, which needs `--peer`
    because a CLI process holds no seeded witness address:
    ```sh
-   dc exec -T alice sh -c 'mabel verify trust --issuer '"$alice_id"' \
+   dc exec -T alice sh -c 'hearsay verify trust --issuer '"$alice_id"' \
      --subject '"$bob_id"' --from '"$witness_id"' \
      --peer "$(cat /shared/witness.ticket)"'
    ```
@@ -94,7 +94,7 @@ repository root.
   false`, `code: 20`, `details.reason == "duplicate_unrevoked_attestation"`,
   `details.subject == bob_id`, `details.attestation_event ==
   alice_attestation`, `details.at_seq == 2`, and `message` exactly `Policy
-  error: an unrevoked attestation for mabel://<bob_id> already exists at seq 2`,
+  error: an unrevoked attestation for hearsay://<bob_id> already exists at seq 2`,
   the `policy` case of `contracts/cli/errors.json`. `message` is prose a person
   reads, so the subject carries the prefix; `details.subject` beside it is an
   id-valued field and stays bare.
@@ -103,12 +103,12 @@ repository root.
   409`, `error-code-meaning` reading `A signature, the record itself or a rule
   refused this.`, `error-reason` reading `duplicate_unrevoked_attestation` and
   `error-message` reading `Policy error: an unrevoked attestation for
-  mabel://<bob_id> already exists at seq 2`: the node writes its own copy of that
+  hearsay://<bob_id> already exists at seq 2`: the node writes its own copy of that
   sentence into the HTTP error envelope and the screen shows it as it stands, so
   the subject carries the prefix there too. `error-detail-at_seq` reads `2`, the
   position of the attestation still standing. Nothing was appended on either
   path: `GET /api/identities/<alice_id>` still answers `head_seq: 2`.
-- Step 2: `GET http://127.0.0.1:9081/api/identities/<alice_id>` answers
+- Step 2: `GET http://127.0.0.1:9181/api/identities/<alice_id>` answers
   `identity.trust[0].subject == bob_id`, `identity.trust[0].revoked == false`
   and `identity.trust[0].attestation_event == alice_attestation`.
 - Step 4: the same route answers `identity.trust[0].revoked == true`,
@@ -123,7 +123,7 @@ repository root.
 - Step 6 exits 0 (a revoked attestation is a successful verification, not a
   failure) and prints, in order:
   - `trusted: false`
-  - `valid as of seq 3 of mabel://<alice_id>, fetched from <witness_id> at <RFC
+  - `valid as of seq 3 of hearsay://<alice_id>, fetched from <witness_id> at <RFC
     3339 UTC>; attestation <alice_attestation> revoked at seq 3`
   - `subject control was not proven to this verifier; the issuer is
     responsible for out-of-band confirmation`
@@ -142,7 +142,7 @@ repository root.
   001 section 6).
 - Step 9's verification exits 0 with `trusted: true`, `attestation_event ==
   second_attestation`, `attestation_seq: 4`, `revoked_count: 1`, and the
-  statement `valid as of seq 4 of mabel://<alice_id>, fetched from <witness_id>
+  statement `valid as of seq 4 of hearsay://<alice_id>, fetched from <witness_id>
   at <RFC 3339 UTC>; no revocation up to seq 4`. The revoked attestation stays in
   `revoked_attestations`.
 - Step 7 prints the same four lines step 6 printed, from a home that holds

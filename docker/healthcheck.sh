@@ -2,7 +2,7 @@
 # `GET /api/node` over loopback inside the container, with the `Host` header
 # the API's loopback rules require (proposal 001 section 10).
 #
-# Usage: mabel-healthcheck [port], default $MABEL_HTTP_PORT or 9080.
+# Usage: hearsay-healthcheck [port], default $HEARSAY_HTTP_PORT or 9180.
 #
 # bash's /dev/tcp is used rather than curl so the runtime image installs no
 # packages. A 403 from the Host rule fails the check, which is the point: the
@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-port="${1:-${MABEL_HTTP_PORT:-9080}}"
+port="${1:-${HEARSAY_HTTP_PORT:-9180}}"
 
 exec 3<>"/dev/tcp/127.0.0.1/$port"
 printf 'GET /api/node HTTP/1.1\r\nHost: 127.0.0.1:%s\r\nConnection: close\r\n\r\n' \

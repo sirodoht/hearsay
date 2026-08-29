@@ -1,4 +1,4 @@
-# 001: mabel architecture
+# 001: hearsay architecture
 
 - Date: 2026-08-23
 - Status: accepted (2026-08-23, after dual review by Codex and an independent
@@ -13,7 +13,7 @@
 
 ## Context
 
-Mabel must reproduce hearsay's claim (a person or an organization can make a
+Hearsay preserves the original prototype's central claim (a person or an organization can make a
 signed, independently verifiable statement that it personally knows someone) on
 a minimal hash-chained ledger plus Iroh, without KERI. The decision records fix
 the product shape and leave open the event encoding, the wire protocol, the
@@ -32,7 +32,7 @@ Goals (decisions/001-scope): one Rust core library powering every node type with
 no networking in it; one append-only, hash-chained, ed25519-signed ledger per
 identity, verifiable from nothing; person and org identities, one-way trust
 attestations and revocations, org membership by invitation plus signed
-acceptance; replication over Iroh to passive witnesses; a `mabel` CLI, a wallet
+acceptance; replication over Iroh to passive witnesses; a `hearsay` CLI, a wallet
 UI, a witness debug UI, container images, and end-to-end tests driving all
 three. Non-goals (decisions/008-out-of-scope): key rotation, witness receipts
 and thresholds, challenge-response proof of control, multi-approval org
@@ -40,7 +40,7 @@ governance, encrypted key storage, backups, wasm and mobile builds.
 
 Ledgers are public, replicated data: every event, including every trust
 attestation and revocation, is visible to anyone who can name the ledger id, and
-partial disclosure is a non-goal, since mabel cannot prove one attestation
+partial disclosure is a non-goal, since hearsay cannot prove one attestation
 without handing over the ledger prefix containing it. Private keys never leave
 the node home; everything else is publishable.
 
@@ -61,7 +61,7 @@ verifies before storing, serves reads, records forks, and exposes a debug UI
 listing what it holds, signing nothing and holding no identity keys.
 
 Wallets, witnesses and verifiers talk over Iroh (section 5); browsers talk HTTP
-JSON to the node on loopback; humans use the `mabel` CLI against the node home
+JSON to the node on loopback; humans use the `hearsay` CLI against the node home
 on disk. There is no application server and no database
 (decisions/006-networking).
 
@@ -81,7 +81,7 @@ any re-encoding invalidates the signature, and digest stability is a storage
 discipline: nothing may decode-then-encode an event, and only the signing path
 produces event bytes (pitfall 1).
 
-Decision: because protobuf allows several encodings of one message, mabel
+Decision: because protobuf allows several encodings of one message, hearsay
 defines a **normative canonical encoding** in prose next to the `.proto` that
 every signed or hashed message must use: fields in ascending field-number order;
 minimal varints; no proto3 default value serialized; each non-repeated field
@@ -90,7 +90,7 @@ packed repeated fields in signed messages, all of which are `bytes` or message
 elements and so length-delimited per entry.
 
 Decision: the strict-parsing gate (pitfall 2) is a **wire-format validator in
-`mabel-core` that scans the received bytes directly**, before and independently
+`hearsay-core` that scans the received bytes directly**, before and independently
 of prost decoding, rejecting unknown field numbers, duplicate non-repeated
 fields, out-of-order fields, non-minimal varints, wrong wire types, unrecognised
 `oneof` variants and `*_UNSPECIFIED` enum values. Scanning bytes closes the gap
@@ -102,14 +102,14 @@ the gate. A second implementation must emit this canonical form, and the
 Decision: BLAKE3-256 everywhere, matching hearsay, with domain separation:
 
 ```
-event_id       = BLAKE3(b"mabel/event/v0\n"   || event_body_bytes)
-sign_input     =        b"mabel/sig/v0\n"     || event_body_bytes
-accept_input   =        b"mabel/accept/v0\n"  || acceptance_bytes
-reserve_commit = BLAKE3(b"mabel/reserve/v0\n" || reserve_public_key)
+event_id       = BLAKE3(b"hearsay/event/v0\n"   || event_body_bytes)
+sign_input     =        b"hearsay/sig/v0\n"     || event_body_bytes
+accept_input   =        b"hearsay/accept/v0\n"  || acceptance_bytes
+reserve_commit = BLAKE3(b"hearsay/reserve/v0\n" || reserve_public_key)
 ```
 
 Ids display as lowercase RFC 4648 base32 without padding (52 characters), Iroh's
-`EndpointId` alphabet, with no type prefix. `proto/mabel/v0/ledger.proto` is
+`EndpointId` alphabet, with no type prefix. `proto/hearsay/v0/ledger.proto` is
 normative, field numbers and `oneof` tags are append-only, and a breaking change
 means a `v1` directory, a new envelope `version` and a new ALPN.
 
@@ -282,7 +282,7 @@ prevents (flag W, section 5).
 
 #### 3.6 Verification rules
 
-`mabel-core` exposes one function that folds an event sequence into a state. It
+`hearsay-core` exposes one function that folds an event sequence into a state. It
 reads no local state and touches no disk, which makes cold verification a real
 code path rather than an accident (pitfall 5).
 
@@ -363,7 +363,7 @@ and committed on-chain as `reserve_commit`, unused in the POC so rotation can
 land later without changing ids. The **node key**, one per node home, is the
 Iroh endpoint secret key and fixes the `EndpointId` witness configs reference.
 
-Decision: `mabel-core` has no Iroh networking and no tokio, but it does depend
+Decision: `hearsay-core` has no Iroh networking and no tokio, but it does depend
 on low-level key types, primarily `iroh_base`'s, which avoids `ed25519-dalek`
 twice in the graph (iroh pins it at `>=3.0.0-rc.0,<4.0.0`). Milestone 1 must
 verify the exact feature name and constructor against the published crate before
@@ -391,13 +391,13 @@ fork records and is shown in the debug UI, as evidence, never authorization.
 
 ### 5. Iroh sync protocol
 
-ALPN `mabel/ledger/0`, one request per bidirectional stream, the server looping
+ALPN `hearsay/ledger/0`, one request per bidirectional stream, the server looping
 on `accept_bi` so a wallet can push several ledgers over one connection. The
 client writes the encoded request, calls `send.finish()` and reads the response
 to EOF under a hard byte cap; the server mirrors that, with no length prefix
 (research 002 section 5). Decision: **protobuf frames over raw Iroh bi-streams,
 no gRPC**, so one schema language covers events and wire and
-`proto/mabel/v0/sync.proto` sits beside `ledger.proto`.
+`proto/hearsay/v0/sync.proto` sits beside `ledger.proto`.
 
 ```protobuf
 message Request { oneof kind {   // tags 1 to 5
@@ -459,7 +459,7 @@ against the shared prefix: canonical form, field table, sequence, ledger id,
 authorized signer at that position, valid signature. Anything else is `Rejected
 { INVALID }` and is not stored. A `ForkRecord` carries both full `SignedEvent`s,
 kept and conflicting, so a reader can check the conflict without a second
-request, and `mabel-core` exposes the fork-record validation function the
+request, and `hearsay-core` exposes the fork-record validation function the
 witness and any reader share.
 
 **Appending to a shared ledger.** An org ledger has several controllers, so
@@ -470,7 +470,7 @@ the wallet discards it and re-signs the same intent on top of the new head, and
 the CLI surfaces this as exit code 50, stale state. Losing a race is a retry.
 
 **Flag W stance.** Witnesses stay passive and unsigned, with no receipts and no
-thresholds (decisions/005-witnesses). Over accepting the gap, mabel adds
+thresholds (decisions/005-witnesses). Over accepting the gap, hearsay adds
 duplicate-sequence rejection inside a supplied log, refusal to overwrite the
 first event seen at a sequence, fork records served through `Forks` and shown in
 the debug UI, and multi-source comparison at verification time (3.7). A fork
@@ -517,29 +517,29 @@ what one witness holds, a diagnostic rather than an index.
 Cargo workspace, MSRV 1.91, edition 2024 (iroh's floor).
 
 ```
-proto/mabel/v0/{ledger,sync,files}.proto  normative schemas
-crates/mabel-proto/  prost-generated types only, build.rs, no logic
-crates/mabel-core/   ledger semantics, canonical encoding, wire-format
+proto/hearsay/v0/{ledger,sync,files}.proto  normative schemas
+crates/hearsay-proto/  prost-generated types only, build.rs, no logic
+crates/hearsay-core/   ledger semantics, canonical encoding, wire-format
                      validator, digests, verification, fold, fork-record
                      validation. No iroh networking, no tokio, no filesystem
-crates/mabel-net/    client and ProtocolHandler server, caps, address lookup
-crates/mabel-node/   node home, storage, key files and permissions, wallet and
+crates/hearsay-net/    client and ProtocolHandler server, caps, address lookup
+crates/hearsay-node/   node home, storage, key files and permissions, wallet and
                      witness runtimes, sync, axum API, UI serving
-crates/mabel-cli/    the `mabel` binary, clap, output rendering, exit codes
+crates/hearsay-cli/    the `hearsay` binary, clap, output rendering, exit codes
 ui/                  one Vite app: two routes, shared components, one bundle
 tests/e2e/           Playwright specs; test-vectors/ golden bytes and digests
 docker/              Dockerfile and the compose demo topology
 ```
 
-Decision: a separate `mabel-proto` so exactly one crate runs `protoc` and core
-and net share the generated types. Decision: storage lives in `mabel-node`,
+Decision: a separate `hearsay-proto` so exactly one crate runs `protoc` and core
+and net share the generated types. Decision: storage lives in `hearsay-node`,
 being a few hundred lines of file IO with no other consumer. Decision: core
 stays async-free and IO-free, so wasm and mobile remain reachable and
 verification cannot read local state (pitfall 5).
 
 ### 8. Storage
 
-One home per node, `$MABEL_HOME` or `~/.mabel`, overridable with `--home`.
+One home per node, `$HEARSAY_HOME` or `~/.hearsay`, overridable with `--home`.
 
 ```
 node.json                       role, http bind, witnesses, storage cap
@@ -559,13 +559,13 @@ all" and "read from seq N", are served by a sorted listing. One encoded
 `SignedEvent` per file also keeps byte authority honest: the file is the signed
 object and is served to peers unmodified. Writes are atomic (temp file, fsync,
 rename), and a multi-event append renames `head.json` last so a crash leaves a
-shorter but valid ledger. Permissions come verbatim from hearsay: directories
+shorter but valid ledger. Permissions keep the inherited hardened defaults: directories
 0700, key files 0600, and a group- or world-readable key file fails with exit
 code 60 unless `--allow-insecure-permissions` is passed.
 
 ### 9. CLI surface
 
-Global flags: `mabel [--home PATH] [--json] [--verbose]
+Global flags: `hearsay [--home PATH] [--json] [--verbose]
 [--allow-insecure-permissions] <command>`. Every command supports `--json` with
 a stable document, and JSON errors are `{ok, code, message, details}`. Aliases
 are local and never signed; ids are authoritative.
@@ -703,7 +703,7 @@ shadcn/ui vendored into the single `ui/` app, Node 22 LTS in the build stage.
 
 ### 13. Milestones
 
-1. Workspace, `.proto` schemas, `mabel-proto`, canonical encoding, wire-format
+1. Workspace, `.proto` schemas, `hearsay-proto`, canonical encoding, wire-format
    validator, digests, golden and rejection vectors, and confirmation of the
    `iroh-base` key feature and constructor.
 2. Person ledger and the fold: inception, witness config, attestation,
@@ -713,7 +713,7 @@ shadcn/ui vendored into the single `ui/` app, Node 22 LTS in the build stage.
 4. Node home and storage: layout, atomic writes, permissions, head cache, file
    artifacts and caps.
 5. CLI for everything local: exit codes, `--json` shapes, pinned `verify trust`.
-6. `mabel-net`: ALPN, sync schema, caps and byte budgets, `MemoryLookup` and
+6. `hearsay-net`: ALPN, sync schema, caps and byte budgets, `MemoryLookup` and
    tickets, client and `ProtocolHandler`, two-endpoint loopback tests.
 7. Witness runtime: admission, incremental suffix verification, push semantics,
    fork records, paging, `witness run`, witness API and UI route.
@@ -744,7 +744,7 @@ shadcn/ui vendored into the single `ui/` app, Node 22 LTS in the build stage.
   "everything after seq N" for a mutable head; gossip is unordered best-effort
   delivery to a membership set that must be bootstrapped and answers no read
   path; docs is a replicated key-value store with its own authorship model that
-  duplicates the ledger mabel writes anyway (research 002 section 7).
+  duplicates the ledger hearsay writes anyway (research 002 section 7).
 - **A static allowlist of pushing endpoints**: operator configuration that the
   on-ledger `WitnessConfig` already expresses, so admission reads the chain.
   **Witness receipts and a threshold**, hearsay's equivocation answer: ruled out
@@ -767,7 +767,7 @@ part of the accepted proposal.
   `EventBody` fits inside it. An embedded inception (`founder_inception`,
   `invitee_inception`) is capped at 1024 bytes; real inceptions are ~150.
 - `test-vectors/` lives at the repository root.
-- The `.proto` files under `proto/mabel/v0/` are the field-number authority
+- The `.proto` files under `proto/hearsay/v0/` are the field-number authority
   for sync messages; the sketch in section 5 is illustrative.
 - `Get.since` is inclusive: the response starts at `seq == since`.
 - An unresolved trust subject exits 0; only chain, signature or equivocation
@@ -795,7 +795,7 @@ Added 2026-08-25 during implementation:
   the hints.
 - The section 12 pin on `tower-http` 0.7.0 is dropped. The three loopback rules
   of section 10 are one hand-written axum middleware
-  (`crates/mabel-node/src/api/loopback.rs`), and nothing else needed the crate.
+  (`crates/hearsay-node/src/api/loopback.rs`), and nothing else needed the crate.
 
 ## Consequences
 

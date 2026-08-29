@@ -27,9 +27,9 @@ ticket 028 shipped those screens as `MembershipForms`.]
 - `POST /api/identities` gains an optional `founder`, keeping the frozen
   `declared_kind` spelling of the request body (proposal 002 section 6 writes
   it `kind`; the fixture name wins, per `contracts/README.md`).
-- Implement the three routes in `crates/mabel-node` over the ticket 018 command
+- Implement the three routes in `crates/hearsay-node` over the ticket 018 command
   paths, replacing the code 70 answers of ticket 012, and the membership service
-  trait in `crates/mabel-node/src/api/`.
+  trait in `crates/hearsay-node/src/api/`.
 - The node produces the invitee's acceptance signature; the browser never signs
   (section 10).
 - Wire the ticket 019 membership forms to the live routes and render their

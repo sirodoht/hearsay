@@ -5,14 +5,14 @@
 
 ## Goal
 
-Every byte string mabel accepts from a peer, a file or disk passes one
+Every byte string hearsay accepts from a peer, a file or disk passes one
 stateless gate before any semantic rule runs: the byte-scanning wire-format
 validator, then the stateless rows of the field table in proposal 001
 section 3.4.
 
 ## Scope
 
-- `mabel-core` wire-format validator that scans received bytes directly, before
+- `hearsay-core` wire-format validator that scans received bytes directly, before
   and independently of prost decoding, rejecting the seven classes listed in
   section 3.1: unknown field numbers, duplicate non-repeated fields,
   out-of-order fields, non-minimal varints, wrong wire types, unrecognised

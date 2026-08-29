@@ -5,7 +5,7 @@
 
 ## Goal
 
-`mabel-core` exposes the one fold function of proposal 001 section 3.6: it
+`hearsay-core` exposes the one fold function of proposal 001 section 3.6: it
 takes an event sequence, applies steps 1 to 6 at each position, and returns
 `(state, Option<Violation>)`. Person ledgers verify end to end from nothing.
 
@@ -35,7 +35,7 @@ IO (section 7).
 
 ## Acceptance criteria
 
-- [x] The fold reads no local state and touches no disk; `mabel-core` has no
+- [x] The fold reads no local state and touches no disk; `hearsay-core` has no
       filesystem or tokio dependency (sections 3.6 and 7, pitfall 5).
 - [x] The signature is `(State, Option<Violation>)` and a violation reports the
       failing sequence and reason (section 3.6).

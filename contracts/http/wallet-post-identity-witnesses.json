@@ -47,7 +47,7 @@
       "body": {
         "ok": false,
         "code": 2,
-        "message": "this home knows no endpoint that answers for mabel://q7hnsnk6ycwjyzwbmqjcaxwlmxvvfjbmwzq4gz4dbtvpojjuh3fq",
+        "message": "this home knows no endpoint that answers for hearsay://q7hnsnk6ycwjyzwbmqjcaxwlmxvvfjbmwzq4gz4dbtvpojjuh3fq",
         "details": {
           "reason": "unresolvable_witness",
           "witness": "q7hnsnk6ycwjyzwbmqjcaxwlmxvvfjbmwzq4gz4dbtvpojjuh3fq",
@@ -74,7 +74,7 @@
       "body": {
         "ok": false,
         "code": 50,
-        "message": "State error: a witness reports head seq 4 for mabel://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq, this node holds seq 3",
+        "message": "State error: a witness reports head seq 4 for hearsay://sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq, this node holds seq 3",
         "details": {
           "reason": "stale_head",
           "ledger_id": "sfttwjzd755ejzzantfeyylon5zhr7vjqrjywrulvbos77pcvuyq",

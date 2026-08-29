@@ -1,31 +1,31 @@
 {
   "body": {
     "author_key_hex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
-    "ledger_hex": "cbaeb5b335337c178dbd9879d6eba4ff5b72693f339aeb1dfcb79070e2a2d429",
+    "ledger_hex": "b6ab4afd08eb148ae0b11ff66820af901d1a971fa1519ba0307fd6bdb46181b9",
     "payload": {
       "membership_removal": {
-        "target_hex": "56690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b96"
+        "target_hex": "66f683b7a830b2d3ff4936ab8b5111898036466ae388b3e2d93cffebc7ee50cf"
       }
     },
-    "prev_hex": "36aef53f22ebb5a93a09c0f1a3210d5097042d589ae14bd40016a5565fca4f44",
+    "prev_hex": "c8b388b7685cbc9dbe1b03f0505e3e4612bc15f7e0bf82cd25bf9c2504ba6b57",
     "seq": 3,
     "timestamp_ms": 1700000420000,
     "version": 0
   },
-  "body_hex": "1220cbaeb5b335337c178dbd9879d6eba4ff5b72693f339aeb1dfcb79070e2a2d4291803222036aef53f22ebb5a93a09c0f1a3210d5097042d589ae14bd40016a5565fca4f4428a0a1afffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787378201220a2056690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b96",
+  "body_hex": "1220b6ab4afd08eb148ae0b11ff66820af901d1a971fa1519ba0307fd6bdb46181b918032220c8b388b7685cbc9dbe1b03f0505e3e4612bc15f7e0bf82cd25bf9c2504ba6b5728a0a1afffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787378201220a2066f683b7a830b2d3ff4936ab8b5111898036466ae388b3e2d93cffebc7ee50cf",
   "description": "The organization removes Bob.",
-  "event_id": "t26qvdxjdxdfcgawz5akavw47cvf7cjf4vikgrspe4q56rtkku5a",
-  "event_id_hex": "9ebd0a8ee91dc6511816cf40a056dcf8aa5f8925e550a3464f2721df466a553a",
+  "event_id": "d3uqviu5ln3kuns4okntr3ydyyutrmmetkcxspq7okfadi3ofabq",
+  "event_id_hex": "1ee90aa29d5b76aa365c729b38ef03c62938b1849a85793e1f728a01a36e2803",
   "file": "08-membership-removal.json",
   "inputs": {
-    "ledger": "zoxllmzvgn6bpdn5tb45n25e75nxe2j7gonowhp4w6ihbyvc2quq",
+    "ledger": "w2vuv7ii5mkivyfrd73gqifpsaorvfy7ufizxibqp7ll3ndbqg4q",
     "now_ms": 1700000420000,
-    "prev": "g2xpkpzc5o22soqjydy2giinkclqilkytlquxvaac2svmx6kj5ca",
+    "prev": "zczyrn3ils6j3pq3apyfaxr6iyjlyfpx4c7yftjfx6ockbf2nnlq",
     "prev_timestamp_ms": 1700000360000,
     "secret_key_hex": "1111111111111111111111111111111111111111111111111111111111111111",
     "seq": 3,
-    "target": "kzuqwi627zln4itrkgntkya2jnhu4vgokfbzsmgptgttdiflrola"
+    "target": "m33ihn5igcznh72jg2vywuirrgadmrtk4oelhywzht76xr7okdhq"
   },
-  "signature_hex": "89352a1e505af6e5126b14c196913e758126ce17fa8d1c0d21d1976bacd8e34e903669dec5ac3f3b4cd3c71f5cf95de0c6e4c6b4554839a7dd7ca5bc4bf0fb09",
-  "signed_event_hex": "0a94011220cbaeb5b335337c178dbd9879d6eba4ff5b72693f339aeb1dfcb79070e2a2d4291803222036aef53f22ebb5a93a09c0f1a3210d5097042d589ae14bd40016a5565fca4f4428a0a1afffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787378201220a2056690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b96124089352a1e505af6e5126b14c196913e758126ce17fa8d1c0d21d1976bacd8e34e903669dec5ac3f3b4cd3c71f5cf95de0c6e4c6b4554839a7dd7ca5bc4bf0fb09"
+  "signature_hex": "824f95491908b2b484fb7f1bc2d894dd76f22c1aa286b1a2cb4a48b91e6b67018e1aae1b52f4cb90a3d5022af32c32c5a21d130c487d631e78e1ec289e805a07",
+  "signed_event_hex": "0a94011220b6ab4afd08eb148ae0b11ff66820af901d1a971fa1519ba0307fd6bdb46181b918032220c8b388b7685cbc9dbe1b03f0505e3e4612bc15f7e0bf82cd25bf9c2504ba6b5728a0a1afffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c97787378201220a2066f683b7a830b2d3ff4936ab8b5111898036466ae388b3e2d93cffebc7ee50cf1240824f95491908b2b484fb7f1bc2d894dd76f22c1aa286b1a2cb4a48b91e6b67018e1aae1b52f4cb90a3d5022af32c32c5a21d130c487d631e78e1ec289e805a07"
 }

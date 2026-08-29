@@ -4,7 +4,7 @@
 - Surfaces: wallet UI (alice and bob), CLI, the node HTTP API
 - Test: `tests/e2e/specs/001-two-people-meet.spec.ts`
 
-Two strangers create identities in two wallet UIs, exchange `mabel://` links out
+Two strangers create identities in two wallet UIs, exchange `hearsay://` links out
 of band, name the same witness identity, push, and each attests trust in the
 other. A third party with an empty home reads the result from the endpoint that
 answers for the witness.
@@ -12,10 +12,10 @@ answers for the witness.
 ## Actors
 
 - alice: a node holding one key, compose service `alice`, API and UI on
-  `http://127.0.0.1:9081`.
-- bob: the same, compose service `bob`, on `http://127.0.0.1:9082`.
+  `http://127.0.0.1:9181`.
+- bob: the same, compose service `bob`, on `http://127.0.0.1:9182`.
 - the witness: a node that keeps other people's records, compose service
-  `witness`, API and UI on `http://127.0.0.1:9080`. It is not a different
+  `witness`, API and UI on `http://127.0.0.1:9180`. It is not a different
   program: it mints a witness identity on its first start, publishes a name and
   the endpoint that answers for it on that identity's own record, and lists the
   identity in `node.json.witness_for` (proposal 006 sections 1, 2 and 4).
@@ -33,16 +33,16 @@ repository root.
    three services report healthy. Read the witness's two ids, both 52-character
    lowercase base32 strings and both published by the entrypoint beside the
    ticket: `witness_identity="$(dc exec -T witness cat /shared/witness.identity)"`,
-   the Mabel id a record names, and `witness_id="$(dc exec -T witness cat
+   the Hearsay id a record names, and `witness_id="$(dc exec -T witness cat
    /shared/witness.id)"`, the endpoint a wallet dials for it. `GET
-   http://127.0.0.1:9080/api/node` answers `witness_for` holding one entry,
+   http://127.0.0.1:9180/api/node` answers `witness_for` holding one entry,
    `{identity: <witness_identity>, advertised: true, reason: null}`.
-2. Open `http://127.0.0.1:9081/wallet`. The nav holds three entries and no
+2. Open `http://127.0.0.1:9181/wallet`. The nav holds three entries and no
    fourth, `nav-wallet`, `nav-witnesses` and `nav-node`: every node serves the
    same three, whatever else it does (proposal 006 section 8). The page is three
    flat sections under three headings (round 6 of proposal 005): the search box
-   `wallet-search`, whose field is labelled `Mabel ID, handle or link` and whose
-   placeholder reads `alice.example, or paste a Mabel ID or a link`, then
+   `wallet-search`, whose field is labelled `Hearsay ID, handle or link` and whose
+   placeholder reads `alice.example, or paste a Hearsay ID or a link`, then
    `identity-list` with `identity-list-empty` reading `You have no identities
    yet. Create one below.`, then `known-identities` with its
    tab row `known-identities-filter` opened on `known-identities-all`, whose
@@ -61,19 +61,19 @@ repository root.
    `identity-create-declared-kind` at `person`, leave `identity-create-founder`
    empty, click `identity-create-submit`. `identity-create-result-identity-id`
    appears; record its identifier `data-value` as `alice_id`.
-4. Repeat step 3 at `http://127.0.0.1:9082/wallet` with alias `bob`; record
+4. Repeat step 3 at `http://127.0.0.1:9182/wallet` with alias `bob`; record
    `bob_id`.
-5. Exchange links out of band. A `mabel://` link carries an identity's Mabel id
+5. Exchange links out of band. A `hearsay://` link carries an identity's Hearsay id
    and up to four endpoints that answer for it (proposal 006 section 7); neither
    half is proof of anything, which is what the flag-L sentence in every report
    says.
    ```sh
-   dc exec -T bob mabel identity share bob --json
-   dc exec -T alice mabel identity share alice --json
+   dc exec -T bob hearsay identity share bob --json
+   dc exec -T alice hearsay identity share alice --json
    ```
    Neither has advertised an endpoint yet, so `--endpoints auto` falls back to
    the endpoint this home runs on and each document reads `endpoints_from:
-   "node"` with a `link` of `mabel://<id>?endpoints=<that endpoint>`. Paste
+   "node"` with a `link` of `hearsay://<id>?endpoints=<that endpoint>`. Paste
    bob's link into `wallet-search-input` in alice's UI and click
    `wallet-search-submit`.
    The browser parses no link: the box hands the string to the node, which owns
@@ -85,7 +85,7 @@ repository root.
    link to `/identities/<alice_id>`. On the identity page click
    `action-witnesses-summary` to open the action, which starts closed, put
    `$witness_identity` into `witness-add-identity` and click
-   `witness-add-submit`. A witness is an identity, so the box takes its Mabel
+   `witness-add-submit`. A witness is an identity, so the box takes its Hearsay
    ID and the event names that id rather than the endpoint behind it.
    `witness-add-head-seq` reads `Saved at position 1.` and the row
    `witness-row-<witness_identity>` appears, with
@@ -112,20 +112,20 @@ repository root.
 11. A stranger verifies from an empty home, reading the witness's copy and
     nothing else:
     ```sh
-    docker run --rm --network mabel_mabel \
-      --volume mabel_witness-ticket:/shared:ro \
-      --env MABEL_WAIT_FOR_TICKET=/shared/witness \
-      mabel:dev verify trust --issuer "$alice_id" --subject "$bob_id" \
+    docker run --rm --network hearsay_hearsay \
+      --volume hearsay_witness-ticket:/shared:ro \
+      --env HEARSAY_WAIT_FOR_TICKET=/shared/witness \
+      hearsay:dev verify trust --issuer "$alice_id" --subject "$bob_id" \
       --from "$witness_id"
     ```
-    The compose project is named `mabel`, so the bridge is `mabel_mabel` and
-    the ticket volume is `mabel_witness-ticket`; `docker network ls` and
+    The compose project is named `hearsay`, so the bridge is `hearsay_hearsay` and
+    the ticket volume is `hearsay_witness-ticket`; `docker network ls` and
     `docker volume ls` confirm both.
 12. Run step 11 again with `--json` for the document assertions below.
 13. The subject nobody can read. Alice creates a third identity that never
     reaches the witness, and attests it:
     ```sh
-    dc exec -T alice mabel identity create --alias carol --kind person
+    dc exec -T alice hearsay identity create --alias carol --kind person
     ```
     Record `carol_id`. In alice's UI open `action-trust`, paste `carol_id` into
     `trust-add-subject`, click `trust-add-submit` (`identity-detail-event-count`
@@ -134,10 +134,10 @@ repository root.
 14. Verify that attestation from an empty home. Carol's ledger is in nobody's
     reach: alice pushed her own ledger, not carol's.
     ```sh
-    docker run --rm --network mabel_mabel \
-      --volume mabel_witness-ticket:/shared:ro \
-      --env MABEL_WAIT_FOR_TICKET=/shared/witness \
-      mabel:dev verify trust --issuer "$alice_id" --subject "$carol_id" \
+    docker run --rm --network hearsay_hearsay \
+      --volume hearsay_witness-ticket:/shared:ro \
+      --env HEARSAY_WAIT_FOR_TICKET=/shared/witness \
+      hearsay:dev verify trust --issuer "$alice_id" --subject "$carol_id" \
       --from "$witness_id" --json
     ```
     The subject's participation is deliberately not required (decision 003), so
@@ -150,7 +150,7 @@ repository root.
     `identity-keys-active` and `identity-keys-reserve` each hold a 52-character
     lowercase base32 secret key, and `identity-keys-warning` says what holding
     them and losing them means. The same two values are what `GET
-    http://127.0.0.1:9081/api/identities/<alice_id>/keys` answers (decision
+    http://127.0.0.1:9181/api/identities/<alice_id>/keys` answers (decision
     017).
 16. A new identity that publishes something from birth. In alice's UI unfold
     the create form again, type `dana` into `identity-create-alias`, `Dana
@@ -168,7 +168,7 @@ repository root.
     field: what a node can do is read from what it holds (proposal 006 section
     8). Where the API listens left the page with round 5 of proposal 005, so
     there is no `node-http-bind` row. `node-endpoint-id` is what `dc exec -T
-    alice mabel node id` prints, written out whole because it is the only name a
+    alice hearsay node id` prints, written out whole because it is the only name a
     node has. Under the rows, `node-witnesses` lists the witnesses this node
     uses by default, one identity card each.
 18. Read the witnesses screen. Click `nav-witnesses`. `witness-cards` holds one
@@ -187,7 +187,7 @@ repository root.
 - Step 3: `identity-create-result-identity-id` and
   `identity-create-result-inception-event` carry the same `data-value`: an
   identity is the digest of its own inception event.
-- Step 6: `GET http://127.0.0.1:9081/api/identities/<alice_id>` answers
+- Step 6: `GET http://127.0.0.1:9181/api/identities/<alice_id>` answers
   `identity.witnesses == ["<witness_identity>"]`, `identity.head_seq: 1`,
   `identity.event_count: 2`. Naming a witness resolves it first, so alice's home
   now holds a copy of the witness's own record.
@@ -197,9 +197,9 @@ repository root.
   == alice_attestation`.
 - Step 11 exits 0. Its stdout is five lines in this order:
   - `trusted: true`
-  - `valid as of seq 2 of mabel://<alice_id>, fetched from <witness_id> at <RFC
+  - `valid as of seq 2 of hearsay://<alice_id>, fetched from <witness_id> at <RFC
     3339 UTC>; no revocation up to seq 2`
-  - `signed by principal mabel://<alice_id> (<alice active key>)`
+  - `signed by principal hearsay://<alice_id> (<alice active key>)`
   - `subject control was not proven to this verifier; the issuer is
     responsible for out-of-band confirmation`
   - `Verified means this identity signed this statement at this position in
@@ -212,7 +212,7 @@ repository root.
   `source == witness_id`, `sources_queried == [witness_id]`, `head_seq: 2`.
 - The mirrored verification, `--issuer "$bob_id" --subject "$alice_id"`, also
   exits 0 with `trusted: true`: two ledgers, two events.
-- After step 10, `GET http://127.0.0.1:9080/api/identities/known?offset=0&limit=256`
+- After step 10, `GET http://127.0.0.1:9180/api/identities/known?offset=0&limit=256`
   on the witness lists exactly two rows, `alice_id` and `bob_id`, each with
   `declared_kind: "person"`, `head_seq: 2` and `stored: true`. A witness's
   holdings are the records it stores and cannot sign for, which is the route
@@ -228,12 +228,12 @@ repository root.
   sentence as its own line, after `signed by principal ...` and before the two
   standing sentences.
 - Step 14's `head_seq` is 3 and its statement reads `valid as of seq 3 of
-  mabel://<alice_id>, fetched from <witness_id> at <RFC 3339 UTC>; no revocation
+  hearsay://<alice_id>, fetched from <witness_id> at <RFC 3339 UTC>; no revocation
   up to seq 3`. The ledger is an identity and carries the prefix; the endpoint
   it was fetched from is not one and stays bare. An unresolved subject changes
   what is reported, never the exit code: only chain, signature and equivocation
   failures exit 20.
-- `GET http://127.0.0.1:9080/api/identities/<carol_id>` answers 404 with
+- `GET http://127.0.0.1:9180/api/identities/<carol_id>` answers 404 with
   `details.reason == "unknown_ledger"`: the witness holds no copy of the
   subject, which is exactly what step 14 reported. One node, one spelling.
 - After step 13 alice's wallet home draws one card per identity, in the
@@ -243,7 +243,7 @@ repository root.
   `identity-card-name-<alice_id>-name` `alice` and
   `identity-card-declared-kind-<alice_id>` `person`. She publishes no name, so
   the nickname is the name and `identity-card-name-<alice_id>-nickname` is absent.
-  Her Mabel ID is on the card whole, `data-truncated="false"`.
+  Her Hearsay ID is on the card whole, `data-truncated="false"`.
   `identity-card-link-<alice_id>` points at `/identities/<alice_id>`: the card
   is the page, and there is no selection state anywhere. No card names a position
   at all, so no `identity-card-head-seq-*` element exists and the heads are read
@@ -287,10 +287,10 @@ repository root.
   `identity-card-expand-<dana_id>` is pressed, and then reads
   `dana@dana.example` under the lowercase label `email`.
 - Step 17: no screen names a role, so `node-role` does not exist. `node-relay`
-  reads `direct connections only` (the topology sets `MABEL_RELAY=disabled`),
-  `node-endpoint-id` carries what `mabel node id` prints and is not truncated,
+  reads `direct connections only` (the topology sets `HEARSAY_RELAY=disabled`),
+  `node-endpoint-id` carries what `hearsay node id` prints and is not truncated,
   under the label `Iroh ID`. `node-version` repeats the document's own value,
-  `node-storage` ends `of 2.1 GB` (the topology's `MABEL_STORAGE_CAPACITY`), and
+  `node-storage` ends `of 2.1 GB` (the topology's `HEARSAY_STORAGE_CAPACITY`), and
   the four counts are bare numbers under their own labels:
   `node-identity-count` (`identities`), `node-ledger-count` (`records`),
   `node-fork-count` (`conflicts`) and `node-witness-for` (`keeps records for`),

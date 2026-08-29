@@ -1,9 +1,9 @@
 {
-  "command": "mabel identity create --alias alice --json",
+  "command": "hearsay identity create --alias alice --json",
   "cases": [
     {
       "case": "created",
-      "command": "mabel identity create --alias alice --json",
+      "command": "hearsay identity create --alias alice --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -22,7 +22,7 @@
     },
     {
       "case": "created-with-a-profile",
-      "command": "mabel identity create --alias alice --name 'Alice Ashworth' --email alice@alice.example --json",
+      "command": "hearsay identity create --alias alice --name 'Alice Ashworth' --email alice@alice.example --json",
       "exit_code": 0,
       "document": {
         "ok": true,
@@ -51,7 +51,7 @@
     },
     {
       "case": "invalid-email",
-      "command": "mabel identity create --alias alice --email alice.example --json",
+      "command": "hearsay identity create --alias alice --email alice.example --json",
       "exit_code": 10,
       "document": {
         "ok": false,

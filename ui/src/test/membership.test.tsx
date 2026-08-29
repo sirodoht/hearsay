@@ -15,7 +15,7 @@ import { openAction, renderApp } from "./render";
 const acmeKey = seedIdentities.find((identity) => identity.identity_id === ACME)!.principals[0]
   .active_key;
 
-/** What `mabel identity descriptor` writes: the identity and the key it signs under. */
+/** What `hearsay identity descriptor` writes: the identity and the key it signs under. */
 const DESCRIPTOR = btoa(JSON.stringify({ identity: ACME, active_key: acmeKey }));
 
 function fill(testId: string, value: string): void {

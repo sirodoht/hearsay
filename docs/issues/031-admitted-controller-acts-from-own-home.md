@@ -14,7 +14,7 @@ directory (story 002 asserts this as a known limit).
 
 ## Scope
 
-- `mabel sync fetch` (and the wallet service fetch path) recognizes a
+- `hearsay sync fetch` (and the wallet service fetch path) recognizes a
   fetched ledger whose folded CONTROLLER set includes a local identity's
   key, and records the `controlled_by` link so the ledger becomes
   actionable.
@@ -32,4 +32,4 @@ directory (story 002 asserts this as a known limit).
 - [ ] A fetched ledger with no local controller key stays read-only, with
       a clear error naming why.
 - [ ] tests: an integration test covering the two-home controller flow;
-      cargo test -p mabel-cli and -p mabel-node green.
+      cargo test -p hearsay-cli and -p hearsay-node green.

@@ -12,13 +12,13 @@ action, run again.
 ## Actors
 
 - alice: wallet node, compose service `alice`, API and UI on
-  `http://127.0.0.1:9081`. The machine that loses the race.
-- alice's second machine: container `mabel-alice-two`, a byte-for-byte copy of
+  `http://127.0.0.1:9181`. The machine that loses the race.
+- alice's second machine: container `hearsay-alice-two`, a byte-for-byte copy of
   alice's home with a fresh node key. The machine that wins it.
 - bob: wallet node, compose service `bob`, a controller of the shared ledger
   who does nothing here. His key is what makes the ledger shared: no one
   endpoint holds every controller key, so every append must ask the witness first.
-- witness: compose service `witness`, API and UI on `http://127.0.0.1:9080`.
+- witness: compose service `witness`, API and UI on `http://127.0.0.1:9180`.
 
 `dc` stands for `docker compose -f docker/compose.yaml`, run from the
 repository root. The race is one wallet's key on two machines, because that is
@@ -37,30 +37,30 @@ machines; two admitted controllers acting from their own homes is ticket 031.
    ticket to reach one: `node.json` records which endpoints answer for a witness,
    never how to route to one (proposal 006 section 5.4).
    ```sh
-   dc exec -T alice sh -c 'mabel witness add --identity mabel-demo-co \
+   dc exec -T alice sh -c 'hearsay witness add --identity hearsay-demo-co \
      --witness '"$witness_identity"' --peer "$(cat /shared/witness.ticket)"'
-   dc exec -T alice sh -c 'mabel sync push --identity mabel-demo-co \
+   dc exec -T alice sh -c 'hearsay sync push --identity hearsay-demo-co \
      --peer "$(cat /shared/witness.ticket)"'
    ```
    The shared ledger is now at seq 3 in alice's home and on the witness.
 3. Make the second machine, after the push so both copies start level:
    ```sh
-   docker volume create mabel-alice-second
-   docker run --rm --user 0 --volumes-from mabel-alice \
-     --volume mabel-alice-second:/copy --entrypoint sh mabel:dev \
+   docker volume create hearsay-alice-second
+   docker run --rm --user 0 --volumes-from hearsay-alice \
+     --volume hearsay-alice-second:/copy --entrypoint sh hearsay:dev \
      -c 'cp -a /data/. /copy/ && rm -f /copy/node.json /copy/node.key'
-   docker run -d --name mabel-alice-two --network mabel_mabel \
-     --volume mabel-alice-second:/data --volume mabel_witness-ticket:/shared:ro \
-     --env MABEL_RELAY=disabled \
-     --env MABEL_HTTP_BIND=0.0.0.0:9084 --env MABEL_IROH_PORT=9074 \
-     --publish 9084:9084 \
-     mabel:dev serve --http 0.0.0.0:9084 --iroh-port 9074
-   until curl -fsS http://127.0.0.1:9084/api/node >/dev/null; do sleep 1; done
+   docker run -d --name hearsay-alice-two --network hearsay_hearsay \
+     --volume hearsay-alice-second:/data --volume hearsay_witness-ticket:/shared:ro \
+     --env HEARSAY_RELAY=disabled \
+     --env HEARSAY_HTTP_BIND=0.0.0.0:9184 --env HEARSAY_IROH_PORT=9174 \
+     --publish 9184:9184 \
+     hearsay:dev serve --http 0.0.0.0:9184 --iroh-port 9174
+   until curl -fsS http://127.0.0.1:9184/api/node >/dev/null; do sleep 1; done
    ```
    `docker run -d` returns before the entrypoint has written `node.json`, so
    the wait is not optional: an `exec` that lands first fails on a home that is
    not a home yet.
-4. In alice's UI at `http://127.0.0.1:9081/wallet`, open
+4. In alice's UI at `http://127.0.0.1:9181/wallet`, open
    `identity-card-link-<org_id>`, click `action-trust-summary` to open the
    action, which starts closed, paste `bob_id` into `trust-add-subject` and
    click `trust-add-submit`. It succeeds: the witness is at seq 3, alice is at
@@ -68,9 +68,9 @@ machines; two admitted controllers acting from their own homes is ticket 031.
    /api/identities/<org_id>` answers `head_seq: 4`. Alice does not push.
 5. The second machine attests someone else on the same ledger and pushes:
    ```sh
-   docker exec mabel-alice-two sh -c 'mabel trust add --issuer mabel-demo-co \
+   docker exec hearsay-alice-two sh -c 'hearsay trust add --issuer hearsay-demo-co \
      --subject '"$alice_id"' --peer "$(cat /shared/witness.ticket)"'
-   docker exec mabel-alice-two sh -c 'mabel sync push --identity mabel-demo-co \
+   docker exec hearsay-alice-two sh -c 'hearsay sync push --identity hearsay-demo-co \
      --peer "$(cat /shared/witness.ticket)"'
    ```
    Its attestation is at seq 4 as well, and the witness now serves that one.
@@ -91,16 +91,16 @@ machines; two admitted controllers acting from their own homes is ticket 031.
 9. Click `action-push-summary`, then `sync-push-submit`.
 10. The second machine reads the settled chain back from the witness:
     ```sh
-    docker exec mabel-alice-two sh -c 'mabel verify trust --issuer mabel-demo-co \
+    docker exec hearsay-alice-two sh -c 'hearsay verify trust --issuer hearsay-demo-co \
       --subject '"$bob_id"' --from '"$witness_id"' \
       --peer "$(cat /shared/witness.ticket)"'
     ```
     The `--peer` is explicit here: this container was started without
-    `MABEL_WAIT_FOR_TICKET`, so nothing seeded the witness address for it.
+    `HEARSAY_WAIT_FOR_TICKET`, so nothing seeded the witness address for it.
 11. Tear the extra container down, after the assertions above are made:
     ```sh
-    docker rm -f mabel-alice-two
-    docker volume rm mabel-alice-second
+    docker rm -f hearsay-alice-two
+    docker volume rm hearsay-alice-second
     ```
 
 ## Verified outcomes
@@ -117,11 +117,11 @@ machines; two admitted controllers acting from their own homes is ticket 031.
     reads `4`, `error-detail-observed_head_seq` reads `4`, and
     `error-detail-source` carries `witness_id`.
 - The same failure on the CLI is the same document:
-  `dc exec -T alice mabel trust add --issuer mabel-demo-co --subject "$bob_id"
+  `dc exec -T alice hearsay trust add --issuer hearsay-demo-co --subject "$bob_id"
   --peer "$(cat /shared/witness.ticket)" --json` exits 50 with `ok: false`,
   `code: 50` and `details.reason == "stale_head"`.
 - Step 7: alice's event from step 4 is gone from her home. `dc exec -T alice
-  mabel trust list --issuer mabel-demo-co --json` answers `head_seq: 4` and a
+  hearsay trust list --issuer hearsay-demo-co --json` answers `head_seq: 4` and a
   one-element `trust` array: `trust[0].subject == alice_id` and
   `trust[0].attestation_seq == 4`, the second machine's event, fetched during
   the failed attempt. The event id alice signed in step 4 appears nowhere in
@@ -136,10 +136,10 @@ machines; two admitted controllers acting from their own homes is ticket 031.
   names identities; tag 11 `witness_config` is readable forever and never
   written again (proposal 006 section 1). In the open entry at position 4 the identifier inside
   `event-id-4` carries the second machine's event id and `event-payload-4` reads
-  `{"subject":"mabel://<alice_id>"}`: the contents a reader opens name
+  `{"subject":"hearsay://<alice_id>"}`: the contents a reader opens name
   identities the way the rest of the screen does, while the document the node
   sent carries the bare id (decision 019).
-- No fork was created: `GET http://127.0.0.1:9080/api/forks?ledger_id=<org_id>`
+- No fork was created: `GET http://127.0.0.1:9180/api/forks?ledger_id=<org_id>`
   answers `entries: []`. The losing event was discarded before it was ever
   pushed, which is the difference between this story and story 004.
 - Step 7's ledger has no footer at all: five entries at eight a page is one
@@ -155,12 +155,12 @@ machines; two admitted controllers acting from their own homes is ticket 031.
 - Step 9's push report reads `push-status-<witness_id>` `accepted` and
   `push-stored-<witness_id>` `1`.
 - Step 10 exits 0 and prints `trusted: true`, then `valid as of seq 5 of
-  mabel://<org_id>, fetched from <witness_id> at <RFC 3339 UTC>; no revocation
-  up to seq 5`, then `signed by principal mabel://<alice_id> (<alice active
+  hearsay://<org_id>, fetched from <witness_id> at <RFC 3339 UTC>; no revocation
+  up to seq 5`, then `signed by principal hearsay://<alice_id> (<alice active
   key>)`. The
   second machine reads the witness's seq-5 copy: `--from` pins the source, so
   the report is about the witness's chain, not this container's own.
-- The witness agrees: `GET http://127.0.0.1:9080/api/identities/<org_id>`
+- The witness agrees: `GET http://127.0.0.1:9180/api/identities/<org_id>`
   answers `identity.head_seq: 5` and `identity.event_count: 6`. A witness
   serves the identity routes every node serves; `/api/ledgers` is gone.
 
@@ -198,7 +198,7 @@ story text above.
   checked against `GET /api/identities/<org_id>/ledger?since=0&limit=16` in
   alice's home: the five events it returns do not include that id.
 - Step 11 tears the second machine down through the same helper the other
-  stories use, which also removes `mabel-witness-two`. Nothing started it
+  stories use, which also removes `hearsay-witness-two`. Nothing started it
   here, so that removal is a no-op.
 - Every screen this story drives survived proposal 004: the Ledger card, the
   trust form and the error envelope all sit on `/identities/<org_id>`, which is

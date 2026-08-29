@@ -30,7 +30,7 @@ merge made false rewritten in the same change (proposal 006 section 9).
   push; `from_witness` with `unknown_witness` gone on fetch; the four witness and
   sync CLI documents; the three identity CLI documents; `cli/dev-seed.json`
   creating a witness identity; and `cli/errors.json` gaining `no_local_signer`,
-  `invalid_mabel_link`, `unresolvable_witness`, `endpoint_not_identity` and
+  `invalid_hearsay_link`, `unresolvable_witness`, `endpoint_not_identity` and
   `conflicting_source`.
 - The `wallet-*` prefix stays on the fixtures that keep it: witnessing adds no
   route, so there is no `witness-*` half left to be symmetrical with.
@@ -54,7 +54,7 @@ merge made false rewritten in the same change (proposal 006 section 9).
       against the in-process server, with explicit nulls rather than omitted
       keys.
 - [ ] tests: push path unbroken. This ticket changes no admission or resolution
-      rule, so `crates/mabel-node/tests/wallet.rs`,
-      `crates/mabel-node/tests/witness.rs` and `crates/mabel-cli/tests/sync.rs`
+      rule, so `crates/hearsay-node/tests/wallet.rs`,
+      `crates/hearsay-node/tests/witness.rs` and `crates/hearsay-cli/tests/sync.rs`
       pass without modification beyond the renamed routes.
 - [ ] tests: `cargo fmt`, `clippy` and the workspace suite pass.
