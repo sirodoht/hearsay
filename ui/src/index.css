@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: oklch(1 0 0);
+  --color-foreground: oklch(0.145 0 0);
+  --color-card: oklch(1 0 0);
+  --color-card-foreground: oklch(0.145 0 0);
+  --color-popover: oklch(1 0 0);
+  --color-popover-foreground: oklch(0.145 0 0);
+  --color-primary: oklch(0.205 0 0);
+  --color-primary-foreground: oklch(0.985 0 0);
+  --color-secondary: oklch(0.97 0 0);
+  --color-secondary-foreground: oklch(0.205 0 0);
+  --color-muted: oklch(0.97 0 0);
+  --color-muted-foreground: oklch(0.556 0 0);
+  --color-accent: oklch(0.97 0 0);
+  --color-accent-foreground: oklch(0.205 0 0);
+  --color-destructive: oklch(0.577 0.245 27.325);
+  --color-destructive-foreground: oklch(0.985 0 0);
+  --color-border: oklch(0.922 0 0);
+  --color-input: oklch(0.922 0 0);
+  --color-ring: oklch(0.708 0 0);
+  --radius-lg: 0.5rem;
+  --radius-md: 0.375rem;
+  --radius-sm: 0.25rem;
+}
+
+/*
+ * The default border colour, inside the base layer so every border utility
+ * still wins. Unlayered, this rule beat `border-transparent` and
+ * `border-destructive` everywhere: an item inside a card drew a second visible
+ * border, and a destructive box drew a grey one.
+ */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  /*
+   * The node writes 52-character ids into its own sentences, and a phone column
+   * is narrower than one. Breaking inside a word that does not fit its line
+   * keeps those sentences on the screen instead of pushing the page sideways.
+   * break-word, not anywhere: a column still asks for the width of its longest
+   * word, so a table stops cutting timestamps in half.
+   */
+  overflow-wrap: break-word;
+}
+
+/**
+ * A table that outgrows its card scrolls inside it, and says so: the shadows
+ * are painted by the scroll container itself, so each one shows only while
+ * there is content that way. Nothing is drawn when the table fits.
+ */
+.table-scroll {
+  background:
+    linear-gradient(to right, var(--color-card) 30%, transparent) left center / 2rem 100% no-repeat
+      local,
+    linear-gradient(to left, var(--color-card) 30%, transparent) right center / 2rem 100% no-repeat
+      local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.14), transparent) left center / 0.5rem
+      100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.14), transparent) right center /
+      0.5rem 100% no-repeat scroll;
+}
+
+/**
+ * The hidden middle of a truncated identifier stays in the DOM as sr-only text,
+ * so the ellipsis has to be drawn: CSS cannot ellipsize the middle of a string.
+ */
+.identifier-ellipsis::before {
+  content: "\2026";
+}

@@ -1,0 +1,31 @@
+{
+  "body": {
+    "author_key_hex": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737",
+    "ledger_hex": "8225a669a21ee244ba23bf4a1096ed5445a954ea01967150ccddee723635f1d1",
+    "payload": {
+      "trust_attestation": {
+        "subject_hex": "56690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b96"
+      }
+    },
+    "prev_hex": "924e151394ccb2ce648a22cbcfc06b315acd0b3e097e56bd777487945d015d52",
+    "seq": 2,
+    "timestamp_ms": 1700000120000,
+    "version": 0
+  },
+  "body_hex": "12208225a669a21ee244ba23bf4a1096ed5445a954ea01967150ccddee723635f1d118022220924e151394ccb2ce648a22cbcfc06b315acd0b3e097e56bd777487945d015d5228c0f99cffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c977873762220a2056690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b96",
+  "description": "Alice attests that she trusts Bob.",
+  "event_id": "duptyo23qqqdqqaebsi2huajm2kn7zu32efkiaqqbieke5xc5jhq",
+  "event_id_hex": "1d1f3c3b5b84203840040c91a3d0096694dfe69bd10aa402100a08a276e2ea4f",
+  "file": "03-trust-attestation.json",
+  "inputs": {
+    "ledger": "qis2m2ncd3rejordx5fbbfxnkrc2svhkaglhcugm3xxhenrv6hiq",
+    "now_ms": 1700000120000,
+    "prev": "sjhbke4uzszm4zekelf47qdlgfnm2cz6bf7fnplxosdzixiblvja",
+    "prev_timestamp_ms": 1700000060000,
+    "secret_key_hex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "seq": 2,
+    "subject": "kzuqwi627zln4itrkgntkya2jnhu4vgokfbzsmgptgttdiflrola"
+  },
+  "signature_hex": "b18709e65231e0ca5aaf12e4626ae6a2a91f12782a85b24b2f5531ad08abea909a1343fb42dece6bb4ba2f7d630a43fdd86a78552db08f4f129ad02c82581109",
+  "signed_event_hex": "0a930112208225a669a21ee244ba23bf4a1096ed5445a954ea01967150ccddee723635f1d118022220924e151394ccb2ce648a22cbcfc06b315acd0b3e097e56bd777487945d015d5228c0f99cffbc313220d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c977873762220a2056690b23dafe56de2271519b35601a4b4f4e54ce51439930cf99a731a0ab8b961240b18709e65231e0ca5aaf12e4626ae6a2a91f12782a85b24b2f5531ad08abea909a1343fb42dece6bb4ba2f7d630a43fdd86a78552db08f4f129ad02c82581109"
+}

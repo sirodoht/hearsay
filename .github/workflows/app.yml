@@ -1,0 +1,369 @@
+# Checks the tauri app in app/ on every push, and builds it for the iOS
+# simulator. It publishes no release.
+#
+# The macOS app is not built on a push any more: release.yml builds the signed,
+# notarized dmg from the release tag and attaches it to the release, and a
+# second signed build on every push would cost another 15 minutes of macOS
+# runner for a bundle nobody downloads. The macOS job here runs on
+# workflow_dispatch only, for building the app off a branch before it lands. It
+# and release.yml call the same composite action,
+# .github/actions/macos-app, so the two builds cannot drift.
+#
+# Signing is conditional. With no Apple secrets set the builds are unsigned and
+# say so in the log. With the secrets set the macOS build is signed and
+# notarized, and the iOS job can additionally produce a signed App Store
+# archive. app/README.md lists every secret and where it comes from.
+name: app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "crates/**"
+      - "ui/**"
+      - "proto/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned so a CLI release cannot change what this workflow produces.
+  # release.yml pins the same version for its macOS app job.
+  TAURI_CLI_VERSION: 2.11.4
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The node embedding compiles without the webview glue, so the cheap checks
+  # run on linux with no webkit and no Xcode: format, clippy, and the test that
+  # boots the wallet node on a temp home and asks it GET /api/node. It needs no
+  # ui/dist, because the embed in mabel-node is declared allow_missing.
+  checks:
+    name: Node embedding checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            app/src-tauri/target
+          key: app-checks-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+          restore-keys: app-checks-
+
+      - run: cargo fmt --check
+        working-directory: app/src-tauri
+      - run: cargo clippy --no-default-features --all-targets -- -D warnings
+        working-directory: app/src-tauri
+      - run: cargo test --no-default-features
+        working-directory: app/src-tauri
+
+  # On demand only. release.yml builds and publishes the macOS app from the
+  # release tag on every push to main, so this job exists to build the app off
+  # a branch before it lands. Both call .github/actions/macos-app.
+  macos:
+    name: macOS app
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    # Notarization is a round trip to Apple's notary service, which usually
+    # answers in minutes but has no promised time.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Short sha and version
+        # The sha names the artifact, so a dispatch off a branch is traceable.
+        # The version names the files inside it and is the version the action
+        # checks the built bundle against.
+        id: build-id
+        run: |
+          set -euo pipefail
+          {
+            echo "short=$(git rev-parse --short=7 HEAD)"
+            echo "version=$(jq -r .version app/src-tauri/tauri.conf.json)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build the app
+        id: build
+        uses: ./.github/actions/macos-app
+        with:
+          version: ${{ steps.build-id.outputs.version }}
+          tauri-cli-version: ${{ env.TAURI_CLI_VERSION }}
+          apple-certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          apple-certificate-password: >-
+            ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          apple-signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-api-issuer: ${{ secrets.APPLE_API_ISSUER }}
+          apple-api-key: ${{ secrets.APPLE_API_KEY }}
+          apple-api-key-content: ${{ secrets.APPLE_API_KEY_CONTENT }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mabel-app-${{ steps.build-id.outputs.short }}-macos
+          if-no-files-found: error
+          path: |
+            ${{ steps.build.outputs.dmg }}
+            ${{ steps.build.outputs.app-zip }}
+
+  ios:
+    name: iOS simulator app
+    runs-on: macos-latest
+    # The simulator build alone fits well inside 60; the signed archive and its
+    # App Store export are what need the rest.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Short sha
+        id: sha
+        run: echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Build the UI bundle
+        run: npm ci && npm run build
+        working-directory: ui
+
+      - name: Install the rust toolchain and the iOS targets
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin
+            app/src-tauri/target
+          key: app-ios-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+          restore-keys: app-ios-
+
+      - name: Install cocoapods
+        # `tauri ios init` needs it to generate the Xcode project.
+        run: brew list cocoapods >/dev/null 2>&1 || brew install cocoapods
+
+      - name: Install the tauri CLI
+        run: |
+          cargo tauri --version 2>/dev/null | grep -qF "${{ env.TAURI_CLI_VERSION }}" \
+            || cargo install tauri-cli --version ${{ env.TAURI_CLI_VERSION }} --locked --force
+
+      - name: Generate the icon set
+        # Same reason as the macOS job: the generated project expects the
+        # derived icon set, not the bare source PNGs.
+        run: cargo tauri icon icons/app-icon.png
+        working-directory: app/src-tauri
+
+      - name: Generate the Xcode project
+        # app/src-tauri/gen is not committed: cargo-mobile2 writes absolute paths
+        # from the machine that generated it into the project, and it is a
+        # generated artifact of tauri.conf.json. Every run regenerates it, which
+        # also means a stale project can never be the reason a build passes.
+        run: cargo tauri ios init --ci --skip-targets-install
+        working-directory: app/src-tauri
+
+      - name: Build for the simulator, unsigned
+        # Device and App Store builds need an Apple signing certificate and a
+        # provisioning profile, which this repository does not hold. A simulator
+        # build needs neither, so this is what CI can prove.
+        #
+        # xcodebuild cannot be driven directly here: the "Build Rust Code" phase
+        # of the generated project runs `cargo tauri ios xcode-script`, which
+        # reads its options over a local socket that only `tauri ios build`
+        # serves. So the CLI drives the build. `--no-sign` skips code signing and
+        # `--archive-only` stops before the IPA export, which is the step that
+        # needs a certificate.
+        run: cargo tauri ios build --debug --target aarch64-sim --no-sign --archive-only
+        working-directory: app/src-tauri
+
+      - name: Zip the simulator app
+        # The archive holds the simulator bundle. ditto keeps the executable bit
+        # that upload-artifact would drop.
+        run: |
+          set -eu
+          cd app/src-tauri
+          app=$(find gen/apple/build -name "*.app" -type d -print | head -1)
+          test -n "$app"
+          ditto -c -k --sequesterRsrc --keepParent "$app" mabel-ios-simulator.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mabel-app-${{ steps.sha.outputs.short }}-ios-simulator
+          if-no-files-found: error
+          path: app/src-tauri/mabel-ios-simulator.zip
+
+      # Everything below is the signed distribution path. It runs after the
+      # simulator artifact is already uploaded, so a signing failure can never
+      # cost the build that CI has always produced.
+
+      - name: Check the iOS distribution switch and secrets
+        # Two switches, both repository variables, because a variable can be
+        # read where a secret cannot and because the two acts differ in what
+        # they cost. IOS_DISTRIBUTION_READY builds a signed archive, which
+        # registers the bundle identifier and may create a distribution
+        # certificate on the Apple account. IOS_TESTFLIGHT_UPLOAD sends the
+        # result to App Store Connect, which consumes a build number and is
+        # visible to testers.
+        #
+        # With the switch on and a secret missing this fails rather than falls
+        # back: someone asked for a signed build and did not get one.
+        id: distribution
+        env:
+          READY: ${{ vars.IOS_DISTRIBUTION_READY }}
+          TESTFLIGHT: ${{ vars.IOS_TESTFLIGHT_UPLOAD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+        run: |
+          set -eu
+          enabled=false
+          testflight=false
+          if [ "${READY:-}" != "true" ]; then
+            echo "::notice::Skipping the signed iOS build: the" \
+              "IOS_DISTRIBUTION_READY variable is not set to true. The" \
+              "simulator artifact above is the only iOS output."
+          else
+            missing=""
+            [ -n "${TEAM_ID:-}" ] || missing="$missing APPLE_TEAM_ID"
+            [ -n "${API_ISSUER:-}" ] || missing="$missing APPLE_API_ISSUER"
+            [ -n "${API_KEY:-}" ] || missing="$missing APPLE_API_KEY"
+            [ -n "${API_KEY_CONTENT:-}" ] || missing="$missing APPLE_API_KEY_CONTENT"
+            if [ -n "$missing" ]; then
+              echo "::error::IOS_DISTRIBUTION_READY is true but these" \
+                "secrets are not set:$missing"
+              exit 1
+            fi
+            enabled=true
+            if [ "${TESTFLIGHT:-}" = "true" ]; then
+              testflight=true
+              echo "Building a signed archive and uploading it to TestFlight."
+            else
+              echo "Building a signed archive. IOS_TESTFLIGHT_UPLOAD is not" \
+                "true, so the ipa is uploaded as a workflow artifact only."
+            fi
+          fi
+          {
+            echo "enabled=$enabled"
+            echo "testflight=$testflight"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Write the App Store Connect API key
+        if: steps.distribution.outputs.enabled == 'true'
+        env:
+          API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+        run: |
+          set -eu
+          umask 077
+          printf '%s\n' "$API_KEY_CONTENT" > "$RUNNER_TEMP/apple-api-key.p8"
+
+      - name: Regenerate the Xcode project with the signing team
+        # The project generated above carries no development team, because the
+        # simulator does not need one. cargo-mobile2 writes the team into the
+        # project from APPLE_DEVELOPMENT_TEAM, so the project is regenerated
+        # with it set rather than patched afterwards.
+        if: steps.distribution.outputs.enabled == 'true'
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: cargo tauri ios init --ci --skip-targets-install
+        working-directory: app/src-tauri
+
+      - name: Build the signed App Store archive and the ipa
+        # Cloud signing, so this needs no certificate and no provisioning
+        # profile in a secret. Given APPLE_API_KEY, APPLE_API_ISSUER and
+        # APPLE_API_KEY_PATH, the tauri CLI archives without signing and then
+        # runs `xcodebuild -exportArchive` with `-allowProvisioningUpdates` and
+        # the App Store Connect key, which is where Xcode fetches or creates the
+        # distribution certificate and the profile.
+        #
+        # The build number is the run number, because App Store Connect refuses
+        # a build whose CFBundleVersion it has already seen.
+        if: steps.distribution.outputs.enabled == 'true'
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_PATH: ${{ runner.temp }}/apple-api-key.p8
+        run: |
+          cargo tauri ios build \
+            --target aarch64 \
+            --export-method app-store-connect \
+            --build-number "$GITHUB_RUN_NUMBER"
+        working-directory: app/src-tauri
+
+      - name: Find the ipa
+        if: steps.distribution.outputs.enabled == 'true'
+        id: ipa
+        run: |
+          set -eu
+          ipa=$(find app/src-tauri/gen/apple/build -type f -name "*.ipa" -print | head -1)
+          test -n "$ipa"
+          echo "path=$ipa" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.distribution.outputs.enabled == 'true'
+        with:
+          name: mabel-app-${{ steps.sha.outputs.short }}-ios-ipa
+          if-no-files-found: error
+          path: ${{ steps.ipa.outputs.path }}
+
+      - name: Upload the ipa to TestFlight
+        # fastlane is preinstalled on the macOS runner image, so this installs
+        # nothing. It is used in place of `xcrun altool --upload-app`, which
+        # Apple deprecated in favour of `--upload-package`; that flag wants the
+        # App Store Connect numeric Apple ID and the ASC public ID, which
+        # nobody has until the app record exists. pilot reads both from the API
+        # key instead.
+        #
+        # jq builds the key file so the multi-line .p8 is escaped as JSON
+        # without ever passing through the log.
+        if: steps.distribution.outputs.testflight == 'true'
+        env:
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          API_KEY: ${{ secrets.APPLE_API_KEY }}
+          API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          IPA_PATH: ${{ steps.ipa.outputs.path }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_DISABLE_COLORS: "1"
+        run: |
+          set -eu
+          umask 077
+          jq -n \
+            --arg key_id "$API_KEY" \
+            --arg issuer_id "$API_ISSUER" \
+            --arg key "$API_KEY_CONTENT" \
+            '{key_id: $key_id, issuer_id: $issuer_id, key: $key, in_house: false}' \
+            > "$RUNNER_TEMP/asc-api-key.json"
+          fastlane pilot upload \
+            --api_key_path "$RUNNER_TEMP/asc-api-key.json" \
+            --ipa "$IPA_PATH" \
+            --app_identifier dev.reamde.mabel \
+            --skip_submission true \
+            --skip_waiting_for_build_processing true
+
+      - name: Remove the App Store Connect API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/apple-api-key.p8" "$RUNNER_TEMP/asc-api-key.json"
