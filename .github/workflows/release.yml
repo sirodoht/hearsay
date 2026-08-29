@@ -1,17 +1,15 @@
 name: release
 
-# Two triggers, one pipeline. A push to main derives the next version from the
-# conventional commits since the last release, writes it into the manifests as a
-# release commit, tags it and publishes it. A hand-pushed v<x>.<y>.<z> tag
-# publishes exactly that version through the same jobs.
+# Releases run only when started manually. Running the workflow for main derives
+# the next version from the conventional commits since the last release, writes
+# it into the manifests as a release commit, tags it and publishes it. A manual
+# run for an existing v<x>.<y>.<z> tag publishes exactly that version.
 on:
-  push:
-    branches: [main]
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
 
-# One release at a time for the whole repository, not per ref: two quick pushes
-# to main must not both be computing the next version, and a push must not race
-# a hand-pushed tag for the `latest` image tag. Runs queue rather than cancel.
+# One release at a time for the whole repository, not per ref: two manual runs
+# must not both compute the next version or race for the `latest` image tag.
+# Runs queue rather than cancel.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -34,10 +32,6 @@ jobs:
   # builds from the tag this job pushes, so the binary's `--version`, the
   # tarball name, the image tag and the release tag cannot disagree.
   version:
-    # The release commit is pushed with GITHUB_TOKEN, and GitHub starts no
-    # workflow run for a GITHUB_TOKEN push. This check and the `[skip ci]` in
-    # the commit body are the second and third stop on the same loop.
-    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -60,14 +54,19 @@ jobs:
           set -euo pipefail
 
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            # A hand-pushed tag is the version. The manifests have to say so
-            # already, or the tarballs and the binary would report a different
-            # version than the release they are attached to.
+            # A manually selected tag is the version. The manifests have to say
+            # so already, or the tarballs and the binary would report a
+            # different version than the release they are attached to.
             tag="$GITHUB_REF_NAME"
             version="${tag#v}"
             scripts/version.sh check "$version"
             sha="$GITHUB_SHA"
           else
+            if [ "$GITHUB_REF_NAME" != main ]; then
+              echo "run the release workflow for main, not $GITHUB_REF_NAME" >&2
+              exit 1
+            fi
+
             version=$(scripts/version.sh next)
             tag="v${version}"
 
@@ -76,12 +75,12 @@ jobs:
               exit 1
             fi
 
-            # Whoever pushed later releases these commits, so stop instead of
-            # forcing a non-fast-forward push.
+            # If main changed after the manual run started, stop instead of
+            # forcing a non-fast-forward push. A new manual run can release it.
             tip=$(git ls-remote origin refs/heads/main | cut -f1)
             if [ "$tip" != "$GITHUB_SHA" ]; then
               echo "main moved past $GITHUB_SHA while this run started;" >&2
-              echo "the run for the newer commit releases these commits" >&2
+              echo "start a new release run for the newer commit" >&2
               exit 1
             fi
 
@@ -131,8 +130,8 @@ jobs:
             asset: aarch64-macos
     runs-on: ${{ matrix.os }}
     steps:
-      # The tag, not the pushed commit: the release commit is what carries the
-      # version being built.
+      # The tag, not the manually selected commit: the release commit is what
+      # carries the version being built.
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
@@ -368,9 +367,9 @@ jobs:
     outputs:
       signed: ${{ steps.build.outputs.signed }}
     steps:
-      # The tag, not the pushed commit: the release commit is what writes the
-      # version into tauri.conf.json, and the action fails the build when the
-      # bundle reports anything else.
+      # The tag, not the manually selected commit: the release commit is what
+      # writes the version into tauri.conf.json, and the action fails the build
+      # when the bundle reports anything else.
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
@@ -435,7 +434,7 @@ jobs:
           echo "PLATFORM_PAIR=${platform//\//-}" >> "$GITHUB_ENV"
 
       # The Dockerfile uses BuildKit cache mounts and this exports the layer
-      # cache to the Actions cache, so a per-commit build reuses dependencies.
+      # cache to the Actions cache, so later releases reuse dependencies.
       # The scope is per platform so the two legs do not evict each other.
       - uses: docker/setup-buildx-action@v3
 

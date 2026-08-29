@@ -11,7 +11,7 @@
 # `next` bumps the last release tag by the conventional commits made since it:
 # a `!` after the type in any subject, or a `BREAKING CHANGE:` footer in any
 # body, bumps major (minor while the major is 0); a `feat` subject bumps minor; anything else bumps patch.
-# There is no "nothing to release" answer, so every push to main ships a
+# There is no "nothing to release" answer, so every manual release run ships a
 # version.
 
 set -euo pipefail

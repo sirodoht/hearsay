@@ -109,13 +109,13 @@ the build, and `KEEP_TOPOLOGY=1` to leave the containers up afterwards.
 
 ## Releases
 
-Every push to main publishes a release, and the version comes from the commits.
-The workflow reads the conventional commits made since the last `v<x>.<y>.<z>`
-tag and picks the next version from them: a `!` after the type, or a
-`BREAKING CHANGE:` footer, bumps the major; a `feat` bumps the minor; anything
-else, `fix` and `docs` and `chore` alike, bumps the patch. There is no "nothing
-to release" answer, so a docs-only push still ships a patch release with
-binaries.
+Releases are started manually from the release workflow's **Run workflow**
+button in GitHub's Actions tab. A run for `main` reads the conventional commits
+made since the last `v<x>.<y>.<z>` tag and picks the next version from them: a
+`!` after the type, or a `BREAKING CHANGE:` footer, bumps the major; a `feat`
+bumps the minor; anything else, `fix` and `docs` and `chore` alike, bumps the
+patch. There is no "nothing to release" answer, so every manual run publishes a
+version even when the only changes are documentation.
 
 It then writes that version into every manifest that carries one (the workspace
 `Cargo.toml`, `app/src-tauri/Cargo.toml`, `app/src-tauri/tauri.conf.json`,
