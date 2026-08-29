@@ -1,12 +1,12 @@
 # hearsay
 
-Hearsay is a peer-to-peer identity ledger. Every identity, a person or an
-organization, owns one append-only, hash-chained, ed25519-signed ledger that
-records its inception, its witnesses, its trust attestations and revocations,
-and the principals it admits. Ledgers replicate over [Iroh](https://iroh.computer)
-to passive witnesses and verify from nothing: no CA, no blockchain, no KERI.
-Its core primitive is a signed statement that one identity personally knows
-another, carried on the smallest data model that supports it.
+Hearsay is a peer-to-peer identity ledger.
+
+Every identity, a person or an organization, owns one append-only, hash-chained,
+ed25519-signed ledger that records its inception, its witnesses, its trust attestations
+and revocations, and the principals it admits. Ledgers replicate over [Iroh](https://iroh.computer)
+to passive witnesses and verify. Its core primitive is a signed statement that one
+identity personally knows another, carried on the smallest data model that supports it.
 
 Verified means "this identity signed this statement at this position in its
 chain". It is not proof that the statement is true, not proof of legal
@@ -14,11 +14,9 @@ identity, and not proof of unique humanity.
 
 Hearsay proves no liveness and runs no challenge-response: the issuer is
 responsible for out-of-band confirmation that the subject controls the
-identity. Every trust report says so, in `subject_control`:
+identity.
 
-```
-subject control was not proven to this verifier; the issuer is responsible for out-of-band confirmation
-```
+Hearsay is forked from [mabel](https://github.com/geoah/mabel).
 
 ## Quickstart
 
