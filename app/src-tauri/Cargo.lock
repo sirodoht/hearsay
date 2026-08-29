@@ -1884,6 +1884,79 @@ dependencies = [
 ]
 
 [[package]]
+name = "hearsay-app"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "hearsay-node",
+ "tauri",
+ "tauri-build",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "hearsay-core"
+version = "0.1.1"
+dependencies = [
+ "blake3",
+ "data-encoding",
+ "hearsay-proto",
+ "iroh-base",
+ "serde",
+ "thiserror 2.0.20",
+]
+
+[[package]]
+name = "hearsay-net"
+version = "0.1.1"
+dependencies = [
+ "hearsay-core",
+ "iroh",
+ "iroh-base",
+ "iroh-tickets",
+ "thiserror 2.0.20",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "hearsay-node"
+version = "0.1.1"
+dependencies = [
+ "anyhow",
+ "axum",
+ "data-encoding",
+ "getrandom 0.4.3",
+ "hearsay-core",
+ "hearsay-net",
+ "hearsay-proto",
+ "hickory-resolver",
+ "iroh",
+ "iroh-base",
+ "percent-encoding",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "thiserror 2.0.20",
+ "tokio",
+ "tower-http",
+ "tracing",
+]
+
+[[package]]
+name = "hearsay-proto"
+version = "0.1.1"
+dependencies = [
+ "prost",
+ "prost-build",
+ "protoc-bin-vendored",
+]
+
+[[package]]
 name = "heck"
 version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2842,79 +2915,6 @@ name = "lru-slab"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "112b39cec0b298b6c1999fee3e31427f74f676e4cb9879ed1a121b43661a4154"
-
-[[package]]
-name = "hearsay-app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "hearsay-node",
- "tauri",
- "tauri-build",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "hearsay-core"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "data-encoding",
- "iroh-base",
- "hearsay-proto",
- "serde",
- "thiserror 2.0.20",
-]
-
-[[package]]
-name = "hearsay-net"
-version = "0.1.0"
-dependencies = [
- "iroh",
- "iroh-base",
- "iroh-tickets",
- "hearsay-core",
- "thiserror 2.0.20",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "hearsay-node"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "data-encoding",
- "getrandom 0.4.3",
- "hickory-resolver",
- "iroh",
- "iroh-base",
- "hearsay-core",
- "hearsay-net",
- "hearsay-proto",
- "percent-encoding",
- "rust-embed",
- "serde",
- "serde_json",
- "sha2 0.11.0",
- "thiserror 2.0.20",
- "tokio",
- "tower-http",
- "tracing",
-]
-
-[[package]]
-name = "hearsay-proto"
-version = "0.1.0"
-dependencies = [
- "prost",
- "prost-build",
- "protoc-bin-vendored",
-]
 
 [[package]]
 name = "mac-addr"

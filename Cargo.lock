@@ -1324,7 +1324,7 @@ dependencies = [
 
 [[package]]
 name = "hearsay-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -1348,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "hearsay-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "data-encoding",
@@ -1362,7 +1362,7 @@ dependencies = [
 
 [[package]]
 name = "hearsay-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "hearsay-core",
  "iroh",
@@ -1375,7 +1375,7 @@ dependencies = [
 
 [[package]]
 name = "hearsay-node"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1402,7 +1402,7 @@ dependencies = [
 
 [[package]]
 name = "hearsay-proto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "prost",
  "prost-build",
